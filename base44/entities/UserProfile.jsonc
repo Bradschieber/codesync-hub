@@ -368,6 +368,11 @@
     "notification_phone": {
       "type": "string"
     },
+    "sms_welcome_sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the SMS opt-in welcome text was sent. Ensures the welcome goes out only once per opt-in."
+    },
     "banner_image_url": {
       "type": "string"
     },

@@ -84,7 +84,7 @@ export default function PhotoPoolUploader({ photos = [], onAdd, onRemove, max = 
       </div>
 
       <p className="text-xs" style={{ color: "#9A9A9A" }}>
-        {photos.length} of {max} photos added. Phone photos are fine.
+        {photos.length} of {max} photos added.
       </p>
 
       <input

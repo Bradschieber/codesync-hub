@@ -23,6 +23,15 @@ import LegalLink from "../components/legal/LegalLink";
 import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "../lib/legalConfig";
 import StripeConnectOnboarding from "../components/builder/StripeConnectOnboarding";
 import NotificationPreferences from "../components/dashboard/NotificationPreferences";
+import { sendSmsWelcome } from "@/lib/smsWelcome";
+import {
+  BANNER_CROP_ASPECT,
+  BANNER_EXPORT_WIDTH,
+  BANNER_EXPORT_HEIGHT,
+  CARD_ASPECT,
+  CARD_EXPORT_WIDTH,
+  CARD_EXPORT_HEIGHT,
+} from "@/lib/storefrontProportions";
 
 const NAVY = "#2F3E55";
 
@@ -105,6 +114,14 @@ const STORY_PROMPTS = [
   { label: "Your Shop", hint: "Tell us about where the magic happens - your setup, your tools, your process." },
 ];
 
+// The first sentence of the builder's story, used to seed the short intro.
+function firstSentence(text) {
+  const t = (text || "").trim();
+  if (!t) return "";
+  const match = t.match(/^[\s\S]*?[.!?](?=\s|$)/);
+  return (match ? match[0] : t).trim();
+}
+
 // ── Stripe FAQ Accordion ─────────────────────────────────────────────
 
 const STRIPE_FAQ = [
@@ -182,6 +199,7 @@ export default function BuilderOnboarding() {
   const [legalChecked, setLegalChecked] = useState({ privacy_policy: false, terms_of_use: false, builder_terms: false });
   const [legalAcceptanceLogged, setLegalAcceptanceLogged] = useState(false);
   const [step8LegalLogged, setStep8LegalLogged] = useState(false);
+  const [smsError, setSmsError] = useState(null);
 
 
   useEffect(() => { loadUser(); }, []);
@@ -286,6 +304,19 @@ export default function BuilderOnboarding() {
       await saveProfile({ storefront_layout: layout });
     } else {
       await saveProfile();
+    }
+    // Opting in to texts sends one welcome message - the backend records it so it only goes once.
+    if (screen === "business" && form.notify_sms && form.notification_phone) {
+      const sms = await sendSmsWelcome({
+        phone: form.notification_phone,
+        first_name: form.first_name || form.display_name,
+        shop_name: form.business_name,
+      });
+      if (!sms.ok) {
+        setSmsError(sms.error);
+        return;
+      }
+      setSmsError(null);
     }
     if (screenIdx < SCREENS.length - 1) setScreen(SCREENS[screenIdx + 1].key);
   }
@@ -421,13 +452,19 @@ export default function BuilderOnboarding() {
               <StorefrontHeaderPreview builder={form} showStory={true} />
 
               <div className="mt-8">
-                <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "#9A9A9A" }}>Your builder card on Meet Our Builders</p>
+                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>This is your builder card</p>
+                <p className="text-xs leading-relaxed mb-3" style={{ color: "#7A7A7A" }}>It's how you'll appear on our Meet Our Builders page, where buyers browse and choose which builders to explore.</p>
                 <div className="max-w-xs">
                   <BuilderCardPreview builder={form} />
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 mt-10 pt-6" style={{ borderTop: "1px solid #E8E4DC" }}>
+              <div className="flex items-start gap-2 mt-10">
+                <Check className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: "#4A9A6A" }} />
+                <p className="text-sm leading-relaxed" style={{ color: "#5A5A5A" }}>Part 1 is saved. Continue to Part 2 now, or come back anytime. Your progress will be waiting on your dashboard.</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 mt-5 pt-6" style={{ borderTop: "1px solid #E8E4DC" }}>
                 <button
                   type="button"
                   onClick={handleContinueToPart2}
@@ -436,6 +473,15 @@ export default function BuilderOnboarding() {
                   style={{ backgroundColor: saving ? "#AAAAAA" : NAVY, letterSpacing: "0.01em" }}
                 >
                   {saving ? "Saving..." : <>Continue to Part 2 <ArrowRight className="w-4 h-4" /></>}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveAndExit}
+                  disabled={saving}
+                  className="flex items-center gap-2 text-sm font-medium px-6 py-3 border transition-all"
+                  style={{ color: "#7A7A7A", borderColor: "#E0DDD8", backgroundColor: "transparent" }}
+                >
+                  Finish later
                 </button>
                 <button
                   type="button"
@@ -610,19 +656,6 @@ export default function BuilderOnboarding() {
                     <div className="flex-1">
                       <p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>Custom Builds</p>
                       <p className="text-xs mt-0.5" style={{ color: "#7A7A7A" }}>Buyers submit a quote request with their specs - you build to order. Well suited to builders who work closely with clients from the start.</p>
-                      {form.offers_custom_builds && (
-                        <div className="mt-4 space-y-3">
-                          <p className="text-xs" style={{ color: "#9A9A9A" }}>Describe your custom build offering so buyers know what to expect - instrument types, available options, lead times, starting prices, and how the process typically works.</p>
-                          <textarea
-                            rows={3}
-                            value={form.custom_build_description || ""}
-                            onChange={e => setForm(f => ({ ...f, custom_build_description: e.target.value }))}
-                            placeholder="e.g. I build custom electric guitars and basses to order. Lead times are typically 4-8 months. Starting prices vary by spec. Reach out to start a conversation."
-                            className="w-full border px-3 py-2.5 text-sm focus:outline-none resize-none"
-                            style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }}
-                          />
-                        </div>
-                      )}
                     </div>
                   </label>
                 </div>
@@ -658,7 +691,7 @@ export default function BuilderOnboarding() {
               {/* Writing prompts */}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "#8A8A8A" }}>Need a starting point?</p>
-                <p className="text-xs mb-3" style={{ color: "#BBBBBB" }}>Tap a prompt to open it - use it as an anchor and let the rest follow.</p>
+                <p className="text-xs mb-3" style={{ color: "#BBBBBB" }}>Not sure what to write? Tap any box below for questions to get you started. Pick one or two. You don't need to answer them all.</p>
                 <div className="grid sm:grid-cols-2 gap-2">
                   {STORY_PROMPTS.map((p, i) => (
                     <button
@@ -712,7 +745,7 @@ export default function BuilderOnboarding() {
                 <Input field="tag_line" value={form.tag_line} onChange={updateForm} placeholder='e.g. "Handbuilt electric guitars from the Pacific Northwest"' />
               </Field>
 
-              <Field label="Short Bio (optional)" hint="A brief public-facing introduction - shown on your profile card, in search results, and in other preview areas across the site. Your full story lives on your storefront.">
+              <Field label="Short intro (optional)" hint="One or two sentences that sum up your shop. This is the first thing buyers see when they're browsing builders, before they click into your storefront. Think of it as the short version of your story above.">
                 <textarea
                   rows={2}
                   value={form.bio || ""}
@@ -721,6 +754,16 @@ export default function BuilderOnboarding() {
                   className="w-full border px-3 py-2.5 text-sm focus:outline-none resize-none"
                   style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }}
                 />
+                {form.brand_story?.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => updateForm("bio", firstSentence(form.brand_story))}
+                    className="mt-2 text-xs font-medium underline"
+                    style={{ color: "#1B2B4B" }}
+                  >
+                    Use the first sentence of my story
+                  </button>
+                )}
               </Field>
             </div>
           )}
@@ -732,7 +775,7 @@ export default function BuilderOnboarding() {
               {/* One dropzone for 1-3 photos */}
               <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
                 <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Add 1-3 photos</p>
-                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>A finished instrument, a build in progress, or your bench. Phone photos are fine - you can add more anytime from your dashboard.</p>
+                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>A finished instrument, a build in progress, or your bench. You can add more anytime from your dashboard.</p>
                 <PhotoPoolUploader
                   photos={form.media_urls || []}
                   onAdd={addPhoto}
@@ -748,22 +791,21 @@ export default function BuilderOnboarding() {
                 <div className="border p-5 mb-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
                   <div className="grid lg:grid-cols-2 gap-6 items-start">
                     <div>
-                      <p className="text-sm font-semibold mb-1" style={{ color: "#1A1A1A" }}>Your builder card</p>
-                      <p className="text-xs leading-relaxed mb-3" style={{ color: "#7A7A7A" }}>How you appear on the Meet Our Builders page and in search results.</p>
                       <PhotoCropPicker
                         label="Card photo"
                         sources={form.media_urls || []}
                         sourceData={photoData}
                         value={form.card_photo_url}
                         onChange={url => setForm(f => ({ ...f, card_photo_url: url }))}
-                        aspectRatio="4/3"
-                        exportWidth={1200}
-                        exportHeight={900}
+                        aspectRatio={CARD_ASPECT}
+                        exportWidth={CARD_EXPORT_WIDTH}
+                        exportHeight={CARD_EXPORT_HEIGHT}
                         emptyHint="Add a photo above, then crop it to your card shape."
                       />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#9A9A9A" }}>Live preview</p>
+                      <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>This is your builder card</p>
+                      <p className="text-xs leading-relaxed mb-3" style={{ color: "#7A7A7A" }}>It's how you'll appear on our Meet Our Builders page, where buyers browse and choose which builders to explore.</p>
                       <div className="max-w-xs">
                         <BuilderCardPreview builder={form} />
                       </div>
@@ -783,16 +825,23 @@ export default function BuilderOnboarding() {
                         sourceData={photoData}
                         value={form.banner_image_url}
                         onChange={url => setForm(f => ({ ...f, banner_image_url: url, storefront_layout: url ? "showcase" : "classic" }))}
-                        aspectRatio="16/5"
-                        exportWidth={1600}
-                        exportHeight={500}
+                        aspectRatio={BANNER_CROP_ASPECT}
+                        exportWidth={BANNER_EXPORT_WIDTH}
+                        exportHeight={BANNER_EXPORT_HEIGHT}
                         emptyHint="Add a photo above, then crop it to a wide banner."
                       />
                       <p className="text-xs mt-4 leading-relaxed" style={{ color: "#7A7A7A" }}>Don't have the right photo yet? Skip it. Your storefront will use your color theme, and you can add or change photos anytime from your dashboard.</p>
                     </div>
-                    <div>
+                  </div>
+
+                  <div className="mt-6 flex items-start gap-4">
+                    <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#9A9A9A" }}>Live preview</p>
                       <StorefrontHeaderPreview builder={form} showStory={false} />
+                    </div>
+                    <div className="flex-shrink-0" style={{ width: "96px" }}>
+                      <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#9A9A9A" }}>On phones</p>
+                      <StorefrontHeaderPreview builder={form} mobile />
                     </div>
                   </div>
                 </div>
@@ -801,8 +850,8 @@ export default function BuilderOnboarding() {
               {/* Color theme */}
               <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
                 <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Pick a color theme</p>
-                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>Pick a color theme. It's used for your banner and builder card whenever you haven't added a photo, and it's a good backup while you find the right image.</p>
-                <StorefrontStylePickers form={form} setForm={setForm} showLayout={false} />
+                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>Used for your banner and builder card whenever you haven't added a photo.</p>
+                <StorefrontStylePickers form={form} setForm={setForm} showLayout={false} showSchemeLabel={false} />
               </div>
             </div>
           )}
@@ -845,7 +894,7 @@ export default function BuilderOnboarding() {
 
               {/* Notification preferences */}
               <SectionCard>
-                <NotificationPreferences form={form} setForm={setForm} />
+                <NotificationPreferences form={form} setForm={setForm} error={smsError} />
               </SectionCard>
             </div>
           )}

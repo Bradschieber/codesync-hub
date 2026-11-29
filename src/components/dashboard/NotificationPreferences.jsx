@@ -1,6 +1,7 @@
 import { Bell, Mail, MessageCircle } from "lucide-react";
+import { normalizePhoneToE164 } from "@/lib/phone";
 
-export default function NotificationPreferences({ form, setForm }) {
+export default function NotificationPreferences({ form, setForm, error }) {
   const notifyEmail = form?.notify_email !== false;
   const notifySms = form?.notify_sms || false;
   const phone = form?.notification_phone || "";
@@ -47,10 +48,13 @@ export default function NotificationPreferences({ form, setForm }) {
               type="tel"
               value={phone}
               onChange={e => setForm(f => ({ ...f, notification_phone: e.target.value }))}
-              placeholder="+15551234567"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+              onBlur={e => setForm(f => ({ ...f, notification_phone: normalizePhoneToE164(e.target.value) }))}
+              placeholder="(630) 204-4451"
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+              style={{ borderColor: error ? "#B00020" : "#E5E7EB" }}
             />
-            <p className="text-xs text-gray-400 mt-1">Enter in E.164 format, e.g. +15551234567</p>
+            <p className="text-xs text-gray-400 mt-1">Mobile number for texts.</p>
+            {error && <p className="text-xs mt-1" style={{ color: "#B00020" }}>{error}</p>}
           </div>
         )}
       </div>

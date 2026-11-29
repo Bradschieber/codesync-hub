@@ -30,6 +30,7 @@ export default function CustomBuildExamples({ form, setForm }) {
     setForm({ ...form, custom_build_examples: updated });
   }
 
+  // Removing a photo removes its title and notes with it.
   function remove(index) {
     setForm({ ...form, custom_build_examples: examples.filter((_, i) => i !== index) });
   }
@@ -48,14 +49,15 @@ export default function CustomBuildExamples({ form, setForm }) {
         {examples.map((ex, i) => (
           <div key={i} className="flex gap-3 items-start">
             {/* Thumbnail */}
-            <div className="relative flex-shrink-0 w-20 h-20 group">
-              <img src={ex.image_url} className="w-full h-full object-cover" style={{ border: "1px solid #E3E0D8" }} />
+            <div className="relative flex-shrink-0 w-20 h-20">
+              <img src={ex.image_url} alt="" className="w-full h-full object-cover" style={{ border: "1px solid #E3E0D8" }} />
               <button
                 type="button"
                 onClick={() => remove(i)}
-                className="absolute top-1 right-1 bg-white p-0.5 shadow opacity-0 group-hover:opacity-100 transition-opacity"
+                className="absolute top-1 right-1 bg-black/50 text-white p-1"
+                aria-label="Remove photo"
               >
-                <X className="w-3 h-3" style={{ color: "#555" }} />
+                <X className="w-3 h-3" />
               </button>
             </div>
 
@@ -85,13 +87,13 @@ export default function CustomBuildExamples({ form, setForm }) {
       {/* Upload button */}
       <label
         className={`flex items-center gap-2 px-4 py-2.5 border-2 border-dashed cursor-pointer transition-colors w-full justify-center ${uploading ? "opacity-50 pointer-events-none" : ""}`}
-        style={{ borderColor: "#C8B89A", backgroundColor: "#FEFCF7", color: "#9A8878" }}
-        onMouseEnter={e => { e.currentTarget.style.borderColor = "#2F3E55"; e.currentTarget.style.color = "#2F3E55"; }}
-        onMouseLeave={e => { e.currentTarget.style.borderColor = "#C8B89A"; e.currentTarget.style.color = "#9A8878"; }}
+        style={{ borderColor: "#9B1B30", backgroundColor: "#F9E5E8", color: "#7A1526" }}
+        onMouseEnter={e => { e.currentTarget.style.borderColor = "#7A1526"; e.currentTarget.style.color = "#5C0F1C"; }}
+        onMouseLeave={e => { e.currentTarget.style.borderColor = "#9B1B30"; e.currentTarget.style.color = "#7A1526"; }}
       >
         <input type="file" accept="image/*" multiple className="hidden" onChange={handleUpload} disabled={uploading} />
         {uploading ? (
-          <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "#2F3E55", borderTopColor: "transparent" }} />
+          <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "#7A1526", borderTopColor: "transparent" }} />
         ) : (
           <>
             <Upload className="w-4 h-4" />

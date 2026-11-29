@@ -59,7 +59,7 @@ const LAYOUTS = [
   },
 ];
 
-export default function StorefrontStylePickers({ form, setForm, showLayout = true }) {
+export default function StorefrontStylePickers({ form, setForm, showLayout = true, showSchemeLabel = true }) {
   return (
     <div className="space-y-6">
       {/* Layout Picker */}
@@ -90,8 +90,12 @@ export default function StorefrontStylePickers({ form, setForm, showLayout = tru
 
       {/* Color Scheme */}
       <div>
-        <label className="block text-xs font-medium text-stone-600 mb-2">Color Scheme</label>
-        <p className="text-xs text-stone-400 mb-2">Sets the fallback background for your storefront banner and builder card when no image is uploaded. Uploaded photos always take priority.</p>
+        {showSchemeLabel && (
+          <>
+            <label className="block text-xs font-medium text-stone-600 mb-2">Color Scheme</label>
+            <p className="text-xs text-stone-400 mb-2">Sets the fallback background for your storefront banner and builder card when no image is uploaded. Uploaded photos always take priority.</p>
+          </>
+        )}
         <div className="flex flex-wrap gap-2">
           {STOREFRONT_SCHEMES.map(c => (
             <button
