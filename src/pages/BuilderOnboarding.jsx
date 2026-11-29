@@ -3,15 +3,17 @@ import { useNavigate, Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import {
-  Check, ArrowRight, ArrowLeft, Store, BookOpen, Camera, Hammer,
-  ShieldCheck, Users, Sparkles, Globe,
-  Instagram, Facebook, X as XIcon, ChevronDown, ChevronUp, Lock, DollarSign, Building2
+  Check, ArrowRight, ArrowLeft, BookOpen,
+  ChevronDown, ChevronUp, Lock, DollarSign, Building2
 } from "lucide-react";
-import MediaUploader from "../components/dashboard/MediaUploader";
-import CardPhotoUploader from "../components/builder/CardPhotoUploader";
-import StorefrontImageUploader from "../components/builder/StorefrontImageUploader";
 import StorefrontStylePickers from "../components/builder/StorefrontStylePickers";
-import LocationFields from "../components/onboarding/LocationFields";
+import OnboardingProgress from "../components/onboarding/OnboardingProgress";
+import OnboardingWelcome from "../components/onboarding/OnboardingWelcome";
+import PhotoPoolUploader from "../components/onboarding/PhotoPoolUploader";
+import PhotoCropPicker from "../components/onboarding/PhotoCropPicker";
+import BuilderCardPreview from "../components/onboarding/BuilderCardPreview";
+import StorefrontHeaderPreview from "../components/onboarding/StorefrontHeaderPreview";
+import LocationFieldsCompact from "../components/onboarding/LocationFieldsCompact";
 import PoliciesEditor from "../components/dashboard/PoliciesEditor";
 import ReferencesSection from "../components/dashboard/ReferencesSection";
 import { track } from "@/lib/analytics";
@@ -69,16 +71,29 @@ function SectionCard({ children, className = "" }) {
 
 // ── Steps ────────────────────────────────────────────────────────────
 
-const STEPS = [
-  { id: "shop",       label: "Your Shop",       icon: Store },
-  { id: "story",      label: "Your Story",      icon: BookOpen },
-  { id: "craft",      label: "Show Your Craft", icon: Camera },
-  { id: "business",   label: "Your Business",   icon: Hammer },
-  { id: "policies",   label: "Shop Policies",   icon: ShieldCheck },
-  { id: "references", label: "References",      icon: Users },
-  { id: "stripe",     label: "Payments",        icon: ShieldCheck },
-  { id: "complete",   label: "Next Steps",      icon: Sparkles },
+const SCREENS = [
+  { key: "welcome",    label: "Welcome" },
+  { key: "basics",     label: "The basics" },
+  { key: "story",      label: "Your story" },
+  { key: "photos",     label: "Your photos" },
+  { key: "preview",    label: "Storefront preview" },
+  { key: "business",   label: "Your Business" },
+  { key: "policies",   label: "Shop Policies" },
+  { key: "references", label: "References" },
+  { key: "stripe",     label: "Payments" },
+  { key: "complete",   label: "Next Steps" },
 ];
+
+// Where a returning builder lands: first incomplete screen of the new Part 1.
+function resumeScreen(p) {
+  const hasBasics = !!(
+    p.business_name && p.business_city && p.business_country &&
+    (p.offers_stock_builds || p.offers_custom_builds)
+  );
+  if (!hasBasics) return "basics";
+  if (!(p.brand_story && p.brand_story.trim())) return "story";
+  return "photos";
+}
 
 const INSTRUMENT_TYPES = ["Electric Guitars", "Acoustic Guitars", "Electric Bass Guitars", "Acoustic Electric Bass Guitars", "Other"];
 
@@ -158,7 +173,8 @@ export default function BuilderOnboarding() {
     account: "seller",
     ships_domestically: true,
   });
-  const [step, setStep] = useState(0);
+  const [screen, setScreen] = useState("welcome");
+  const [photoData, setPhotoData] = useState({});
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activePrompt, setActivePrompt] = useState(null);
@@ -170,8 +186,8 @@ export default function BuilderOnboarding() {
 
   useEffect(() => { loadUser(); }, []);
 
-  // Scroll to top whenever the onboarding step changes
-  useEffect(() => { window.scrollTo(0, 0); }, [step]);
+  // Scroll to top whenever the onboarding screen changes
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
   async function loadUser() {
     try {
@@ -182,6 +198,7 @@ export default function BuilderOnboarding() {
         const p = profiles[0];
         setProfile(p);
         setForm({ ...p, is_seller: true, account: "seller" });
+        setScreen(resumeScreen(p));
         // Returning builders have already accepted terms - pre-check and mark as logged
         setLegalChecked({ privacy_policy: true, terms_of_use: true, builder_terms: true });
         setLegalAcceptanceLogged(true);
@@ -207,8 +224,8 @@ export default function BuilderOnboarding() {
     setSaving(true);
     try {
       const onboardingMeta = {
-        onboarding_step: step,
-        onboarding_step_name: STEPS[step].label,
+        onboarding_step: screenIdx,
+        onboarding_step_name: SCREENS[screenIdx]?.label || "Onboarding",
         onboarding_last_activity_at: new Date().toISOString(),
         ...extraFields,
       };
@@ -232,8 +249,8 @@ export default function BuilderOnboarding() {
   }
 
   async function handleNext() {
-    // On step 0, log Privacy Policy acceptance (only once)
-    if (step === 0 && !legalAcceptanceLogged) {
+    // On the basics screen, log Privacy Policy acceptance (only once)
+    if (screen === "basics" && !legalAcceptanceLogged) {
       await logLegalAcceptance(base44, {
         user,
         agreementType: "builder_account_creation",
@@ -244,12 +261,12 @@ export default function BuilderOnboarding() {
         versions: {
           privacy_policy: LEGAL_VERSIONS.privacy_policy,
         },
-        sourceScreen: "BuilderOnboarding/Step1",
+        sourceScreen: "BuilderOnboarding/Basics",
       });
       setLegalAcceptanceLogged(true);
     }
-    // On policies step, log acceptance if confirmed
-    if (step === 4 && policyConfirmed) {
+    // On policies screen, log acceptance if confirmed
+    if (screen === "policies" && policyConfirmed) {
       const snapshotVersion = new Date().toISOString().slice(0, 10);
       await logLegalAcceptance(base44, {
         user,
@@ -263,13 +280,24 @@ export default function BuilderOnboarding() {
         sourceScreen: "BuilderOnboarding/Policies",
       });
     }
+    if (screen === "photos") {
+      const layout = form.banner_image_url ? "showcase" : "classic";
+      setForm(f => ({ ...f, storefront_layout: layout }));
+      await saveProfile({ storefront_layout: layout });
+    } else {
+      await saveProfile();
+    }
+    if (screenIdx < SCREENS.length - 1) setScreen(SCREENS[screenIdx + 1].key);
+  }
+
+  async function handleContinueToPart2() {
     await saveProfile();
-    if (step < STEPS.length - 1) setStep(s => s + 1);
+    setScreen("business");
   }
 
   async function handleBack() {
     await saveProfile();
-    if (step > 0) setStep(s => s - 1);
+    if (screenIdx > 0) setScreen(SCREENS[screenIdx - 1].key);
   }
 
   async function handleLaunch() {
@@ -303,8 +331,38 @@ export default function BuilderOnboarding() {
 
   const updateForm = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
-  const progressPct = Math.round((step / (STEPS.length - 1)) * 100);
+  function addPhoto(url, dataUrl) {
+    setForm(f => {
+      const existing = f.media_urls || [];
+      if (existing.length >= 3 || existing.includes(url)) return f;
+      return { ...f, media_urls: [...existing, url] };
+    });
+    if (dataUrl) setPhotoData(prev => ({ ...prev, [url]: dataUrl }));
+  }
+
+  function removePhoto(url) {
+    setForm(f => ({ ...f, media_urls: (f.media_urls || []).filter(u => u !== url) }));
+  }
+
   const shopName = form.business_name?.trim() || null;
+  const screenIdx = SCREENS.findIndex(s => s.key === screen);
+  const part = (screen === "basics" || screen === "story" || screen === "photos" || screen === "preview") ? 1 : 2;
+  const stepOfThree = screen === "basics" ? 1 : screen === "story" ? 2 : screen === "photos" ? 3 : null;
+  const part1Complete = screen === "preview" || part === 2;
+  const nextDisabled = saving
+    || (screen === "basics" && (
+      !legalChecked.privacy_policy ||
+      !form.business_name ||
+      !form.business_city ||
+      !form.business_country ||
+      !(form.offers_stock_builds || form.offers_custom_builds)
+    ))
+    || (screen === "policies" && !policyConfirmed);
+  const nextLabel =
+    screen === "basics" ? "Continue to your story" :
+    screen === "story" ? "Continue to photos" :
+    screen === "photos" ? "See your storefront" :
+    screen === "policies" ? "Save Policies & Continue" : "Save & Continue";
 
   if (loading) return (
     <div className="fixed inset-0 flex items-center justify-center" style={{ backgroundColor: "#FFFFFF" }}>
@@ -325,36 +383,7 @@ export default function BuilderOnboarding() {
               <span className="font-normal text-sm group-hover:opacity-70 transition-opacity" style={{ color: NAVY, letterSpacing: "0.12em" }}>Collective</span>
             </a>
 
-            {/* Step indicators - desktop */}
-            <div className="hidden lg:flex items-center">
-              {STEPS.map((s, i) => {
-                const done = i < step;
-                const active = i === step;
-                return (
-                  <div key={s.id} className="flex items-center">
-                    <div
-                      className="flex items-center gap-1.5 px-2.5 text-xs transition-all"
-                      style={{
-                        fontWeight: active ? 600 : 400,
-                        color: active ? NAVY : done ? "#90B89A" : "#C8C4BC",
-                        paddingTop: "4px",
-                        paddingBottom: "6px",
-                        borderBottom: active ? `2px solid ${NAVY}` : "2px solid transparent",
-                      }}
-                    >
-                      {done && <Check className="w-3 h-3 flex-shrink-0" style={{ color: "#90B89A" }} />}
-                      <span className="hidden xl:inline">{s.label}</span>
-                      {!done && <span className="xl:hidden" style={{ color: active ? NAVY : "#C8C4BC" }}>{i + 1}</span>}
-                    </div>
-                    {i < STEPS.length - 1 && (
-                      <div className="w-2 h-px flex-shrink-0" style={{ backgroundColor: "#E8E4DC" }} />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Right side: help link + step count (mobile) */}
+            {/* Right side: help link */}
             <div className="flex items-center gap-4">
               <a
                 href="/BuilderQuickStartGuide"
@@ -367,66 +396,86 @@ export default function BuilderOnboarding() {
                 <span className="hidden sm:inline">Need help? Quick Start Guide</span>
                 <span className="sm:hidden">Guide</span>
               </a>
-              <div className="lg:hidden text-xs font-medium" style={{ color: "#8A8A8A" }}>
-                Step {step + 1} of 8
-              </div>
             </div>
           </div>
-          {/* Segmented ruby progress bar - one segment per step */}
-          <div className="flex items-center gap-1.5 w-full">
-            {STEPS.map((s, i) => (
-              <div
-                key={s.id}
-                className="h-1.5 flex-1 rounded-full transition-colors duration-300"
-                style={{ backgroundColor: i <= step ? "#9B1B30" : "#E8E4DC" }}
-              />
-            ))}
-          </div>
+          {screen !== "welcome" && (
+            <OnboardingProgress part={part} step={stepOfThree} part1Complete={part1Complete} />
+          )}
         </div>
       </div>
 
       {/* ── MAIN CONTENT ── */}
       <div className="flex-1 flex flex-col items-center py-12 px-4 sm:px-6">
-        <div className="w-full max-w-2xl">
+        <div className={screen === "preview" ? "w-full max-w-3xl" : "w-full max-w-2xl"}>
+
+          {screen === "welcome" && <OnboardingWelcome onStart={() => setScreen("basics")} />}
+
+          {screen === "preview" && (
+            <div>
+              <div className="mb-8">
+                <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Here's your storefront.</h1>
+                <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>This is a preview. It isn't public yet. Next, add your first build so buyers have something to explore.</p>
+              </div>
+
+              <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "#9A9A9A" }}>Your storefront</p>
+              <StorefrontHeaderPreview builder={form} showStory={true} />
+
+              <div className="mt-8">
+                <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "#9A9A9A" }}>Your builder card on Meet Our Builders</p>
+                <div className="max-w-xs">
+                  <BuilderCardPreview builder={form} />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 mt-10 pt-6" style={{ borderTop: "1px solid #E8E4DC" }}>
+                <button
+                  type="button"
+                  onClick={handleContinueToPart2}
+                  disabled={saving}
+                  className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
+                  style={{ backgroundColor: saving ? "#AAAAAA" : NAVY, letterSpacing: "0.01em" }}
+                >
+                  {saving ? "Saving..." : <>Continue to Part 2 <ArrowRight className="w-4 h-4" /></>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreen("basics")}
+                  className="flex items-center gap-2 text-sm font-medium px-6 py-3 border transition-all"
+                  style={{ color: "#7A7A7A", borderColor: "#E0DDD8", backgroundColor: "transparent" }}
+                >
+                  Edit something
+                </button>
+              </div>
+            </div>
+          )}
+
+          {screen !== "welcome" && screen !== "preview" && (<>
 
           {/* Step header */}
           <div className="mb-10">
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#AAAA9A", letterSpacing: "0.12em" }}>
-              {step === 0 && "Foundation - Step 1 of 8"}
-              {step === 1 && "Your Voice - Step 2 of 8"}
-              {step === 2 && "Visual Identity - Step 3 of 8"}
-              {step === 3 && "Your Offering - Step 4 of 8"}
-              {step === 4 && "Step 5 of 8 - Shop Policies"}
-              {step === 5 && "Step 6 of 8 - References"}
-              {step === 6 && "Step 7 of 8 - Connect Stripe"}
-              {step === 7 && "Step 8 of 8 - Next Steps"}
-            </p>
-
-            {step === 0 && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Welcome - let's build your storefront.</h1>
-              <p className="text-base leading-relaxed mb-2" style={{ color: "#5A5A5A" }}>We're glad you're here. This setup walks you through 8 short steps - your shop details, your story, photos, business info, policies, references, and connecting payments. Most builders finish in under 30 minutes.</p>
-              <p className="text-sm leading-relaxed" style={{ color: "#8A8A8A" }}>No need to do it all at once. Your progress is saved every time you hit Continue, so if life gets in the way, just hit <span className="font-semibold" style={{ color: "#5A6A7A" }}>Save & Exit</span> in the top corner and pick up right where you left off.</p>
+            {screen === "basics" && <>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#AAAA9A", letterSpacing: "0.12em" }}>Part 1 - Step 1 of 3</p>
+              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>The basics</h1>
+              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>The essentials buyers see first. You can change any of this later.</p>
             </>}
-            {step === 1 && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>
-                {shopName ? `The story behind ${shopName}.` : "Tell buyers who you are."}
-              </h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Buyers aren't just purchasing an instrument - they're choosing a maker. Your story is one of the most compelling things on your storefront. Start a first draft here and polish it anytime.</p>
+            {screen === "story" && <>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#AAAA9A", letterSpacing: "0.12em" }}>Part 1 - Step 2 of 3</p>
+              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Your story</h1>
+              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Buyers want to know who's building their instrument. A few honest sentences about how you got started, what you build, and what makes your work yours is plenty. Aim for 3 to 6 sentences. You can expand it anytime.</p>
             </>}
-            {step === 2 && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>
-                {shopName ? `Show what ${shopName} looks like.` : "Show your shop and your process."}
-              </h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Workshop and process photos are what make a storefront feel real. They build trust before a buyer reads a single word - and often before they ever ask a question.</p>
-              <p className="text-base leading-relaxed mt-3" style={{ color: "#5A5A5A" }}>For more details on what you need for this section, take a look at our <Link to="/BuilderQuickStartGuide" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: "#1B2B4B" }}>Quick Start guide in the FAQ</Link>.</p>
+            {screen === "photos" && <>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#AAAA9A", letterSpacing: "0.12em" }}>Part 1 - Step 3 of 3</p>
+              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Your photos</h1>
+              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Photos build buyer trust faster than anything else on your storefront. Start with 1 to 3 photos of your work: a finished instrument, a build in progress, or your bench. Phone photos are fine.</p>
+              <p className="text-base leading-relaxed mt-3" style={{ color: "#5A5A5A" }}>For more detail, see our <Link to="/BuilderQuickStartGuide" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: "#1B2B4B" }}>Quick Start guide</Link>.</p>
             </>}
-            {step === 3 && <>
+            {screen === "business" && <>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>
                 {shopName ? `How ${shopName} works.` : "How your shop works."}
               </h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Tell buyers what you make, how you work, and how they can purchase from you. This shapes how your storefront appears in search and how buyers decide to reach out.</p>
+              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>A little about your experience and how buyers reach you. You can refine any of this later from your dashboard.</p>
             </>}
-            {step === 4 && <>
+            {screen === "policies" && <>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Set clear expectations for buyers.</h1>
               <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>
                 {shopName
@@ -434,15 +483,15 @@ export default function BuilderOnboarding() {
                   : "These policies shape how purchases work on your storefront. Clear terms help you and the buyer start from the same understanding - and create a stronger working relationship from the beginning."}
               </p>
             </>}
-            {step === 5 && <>
+            {screen === "references" && <>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Add buyer references.</h1>
               <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>A few words from past buyers can help new customers feel more confident reaching out. This step is optional - you can add references now or later from your dashboard.</p>
             </>}
-            {step === 6 && <>
+            {screen === "stripe" && <>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Set up how you get paid.</h1>
               <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Stringed Collective uses Stripe to send your earnings directly to your bank account. It's secure, straightforward, and takes about 5 minutes to set up.</p>
             </>}
-            {step === 7 && <>
+            {screen === "complete" && <>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Your storefront foundation is complete.</h1>
               <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>
                 You've completed your builder profile, shop details, and policies. To submit your storefront for review, add at least one complete listing - a stock instrument or a custom build offering - that buyers can explore.
@@ -452,8 +501,8 @@ export default function BuilderOnboarding() {
 
           {/* ── STEP CONTENT ── */}
 
-          {/* STEP 1: Your Shop */}
-          {step === 0 && (
+          {/* PART 1 - STEP 1: The basics */}
+          {screen === "basics" && (
             <div className="space-y-6">
               {/* Identity anchor - the name is the foundation */}
               <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
@@ -478,264 +527,14 @@ export default function BuilderOnboarding() {
                 </Field>
               </div>
 
-              <LocationFields form={form} setForm={setForm} />
-
-              <Field label="Tagline (optional)" hint="A short line that captures your shop's identity - appears beneath your name on your storefront.">
-                <Input field="tag_line" value={form.tag_line} onChange={updateForm} placeholder='e.g. "Handbuilt electric guitars from the Pacific Northwest"' />
-              </Field>
-
-              <div className="pt-4 border-t" style={{ borderColor: "#E3E0D8" }}>
-                <p className="text-xs font-semibold uppercase tracking-widest mb-4" style={{ color: "#BBBBBB" }}>Online presence <span className="normal-case font-normal">(optional)</span></p>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Field label="Website">
-                    <div className="relative">
-                      <Globe className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: "#BBBBBB" }} />
-                      <input value={form.website_url || ""} onChange={e => setForm(f => ({ ...f, website_url: e.target.value }))} placeholder="https://..." className="w-full border pl-8 pr-3 py-2.5 text-sm focus:outline-none" style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }} />
-                    </div>
-                  </Field>
-                  <Field label="Instagram">
-                    <div className="relative">
-                      <Instagram className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: "#BBBBBB" }} />
-                      <input value={form.instagram_url || ""} onChange={e => setForm(f => ({ ...f, instagram_url: e.target.value }))} placeholder="https://instagram.com/..." className="w-full border pl-8 pr-3 py-2.5 text-sm focus:outline-none" style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }} />
-                    </div>
-                  </Field>
-                  <Field label="Facebook">
-                    <div className="relative">
-                      <Facebook className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: "#BBBBBB" }} />
-                      <input value={form.facebook_url || ""} onChange={e => setForm(f => ({ ...f, facebook_url: e.target.value }))} placeholder="https://facebook.com/..." className="w-full border pl-8 pr-3 py-2.5 text-sm focus:outline-none" style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }} />
-                    </div>
-                  </Field>
-                  <Field label="X (Twitter)">
-                    <input value={form.x_url || ""} onChange={e => setForm(f => ({ ...f, x_url: e.target.value }))} placeholder="https://x.com/..." className="w-full border px-3 py-2.5 text-sm focus:outline-none" style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }} />
-                  </Field>
-                </div>
-              </div>
-
-              {/* Legal acceptance */}
-              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Before you continue</p>
-                <p className="text-xs mb-4 leading-relaxed" style={{ color: "#7A7A7A" }}>Please review and accept the Privacy Policy to create your builder profile.</p>
-                <LegalAcceptanceBlock
-                  checkboxes={[
-                    {
-                      id: "privacy_policy",
-                      label: <>I agree to the <LegalLink href={LEGAL_URLS.privacy_policy}>Privacy Policy</LegalLink>.</>,
-                    },
-                  ]}
-                  checked={legalChecked}
-                  onChange={(id, val) => setLegalChecked(prev => ({ ...prev, [id]: val }))}
-                  smallPrint='By continuing, you agree to the Privacy Policy.'
-                />
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: Your Story */}
-          {step === 1 && (
-            <div className="space-y-6">
-              <GuidanceCard>
-                <p className="text-xs font-semibold mb-1" style={{ color: "#333333" }}>What buyers connect with</p>
-                <p className="text-xs leading-relaxed" style={{ color: "#333333" }}>Buyers respond to specificity - your background, what you care about, how you work. A genuine story, at any stage of your career, is what makes someone choose to reach out. Start with a first draft and refine it whenever you're ready.</p>
-              </GuidanceCard>
-
-              {/* Writing prompts */}
+              {/* Location - city / state / country only */}
               <div>
-                <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "#8A8A8A" }}>Need a starting point?</p>
-                <p className="text-xs mb-3" style={{ color: "#BBBBBB" }}>Tap a prompt to open it - use it as an anchor and let the rest follow.</p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {STORY_PROMPTS.map((p, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setActivePrompt(activePrompt === i ? null : i)}
-                      className="text-left px-4 py-3.5 border transition-all"
-                      style={{
-                        borderColor: activePrompt === i ? NAVY : "#E3E0D8",
-                        backgroundColor: activePrompt === i ? "#F0F4FA" : "#FFFFFF",
-                        boxShadow: activePrompt === i ? `inset 3px 0 0 ${NAVY}` : "none",
-                      }}
-                    >
-                      <p className="text-xs font-bold mb-0.5" style={{ color: activePrompt === i ? NAVY : "#3A3A3A" }}>{p.label}</p>
-                      {activePrompt === i
-                        ? <p className="text-xs leading-relaxed mt-1.5" style={{ color: "#4A5A6A" }}>{p.hint}</p>
-                        : <p className="text-xs" style={{ color: "#C0BDB8" }}>Expand →</p>
-                      }
-                    </button>
-                  ))}
-                </div>
+                <p className="text-xs font-semibold mb-1" style={{ color: "#5A5A5A" }}>Location *</p>
+                <p className="text-xs mb-3" style={{ color: "#9A9A9A" }}>Shown on your storefront as your city and state or country. We'll ask for your full shipping address later.</p>
+                <LocationFieldsCompact form={form} setForm={setForm} />
               </div>
 
-              {/* Story textarea - primary focal area */}
-              <div className="border" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <div className="px-5 pt-5 pb-3">
-                  <label className="block text-sm font-bold mb-0.5" style={{ color: "#1A1A1A" }}>
-                    {shopName ? `The ${shopName} story` : "Your brand story"}
-                  </label>
-                  <p className="text-xs" style={{ color: "#9A9A9A" }}>In your own voice - honest, specific, and as long or short as feels right.</p>
-                </div>
-                <div className="px-5 pb-2">
-                  <textarea
-                    rows={13}
-                    value={form.brand_story || ""}
-                    onChange={e => setForm(f => ({ ...f, brand_story: e.target.value }))}
-                    placeholder={`E.g. "I grew up in a small town in Tennessee where my grandfather had a workshop that smelled like sawdust and linseed oil. I've been building ever since - each instrument is a conversation between the wood and the player it's meant for..."`}
-                    className="w-full border-0 px-0 py-0 text-sm focus:outline-none resize-none leading-relaxed"
-                    style={{ backgroundColor: "transparent", color: "#1A1A1A" }}
-                  />
-                </div>
-                <div className="flex items-center justify-between px-5 py-3" style={{ borderTop: "1px solid #F0EDE8" }}>
-                  <p className="text-xs" style={{ color: "#CCCCCC" }}>{form.brand_story?.length || 0} characters</p>
-                  {(form.brand_story?.length || 0) > 80 && (
-                    <p className="text-xs font-semibold" style={{ color: "#90B89A" }}>Strong start ✓</p>
-                  )}
-                </div>
-              </div>
-
-              <Field label="Short Bio (optional)" hint="A brief public-facing introduction - shown on your profile card, in search results, and in other preview areas across the site. Your full story lives on your storefront.">
-                <textarea
-                  rows={2}
-                  value={form.bio || ""}
-                  onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
-                  placeholder="e.g. Builder of hand-carved electric guitars from Portland, OR. 15 years, ~120 instruments."
-                  className="w-full border px-3 py-2.5 text-sm focus:outline-none resize-none"
-                  style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }}
-                />
-              </Field>
-            </div>
-          )}
-
-          {/* STEP 3: Show Your Craft */}
-          {step === 2 && (
-            <div className="space-y-8">
-
-              {/* Builder Card Photo - the primary image buyers see in discovery */}
-              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Builder Card Photo</p>
-                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>This photo will be the face of your brand on our builder page, or in search results when a buyer is looking through builders. It could be a nice build, a photo of your shop, you at the bench, or custom graphics. You can change this any time. Have some fun with it.</p>
-                <CardPhotoUploader
-                  cardPhotoUrl={form.card_photo_url}
-                  onChange={url => setForm(f => ({ ...f, card_photo_url: url }))}
-                  compact
-                />
-              </div>
-
-              {/* Banner - large hero image at the top of the storefront page */}
-              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Storefront Banner</p>
-                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>This large image sits at the top of your storefront page - it's the first impression once a buyer actually lands on your page. A shot of your workshop, a finished instrument, or anything that captures your style works well.</p>
-                <StorefrontImageUploader
-                  imageUrl={form.banner_image_url}
-                  onChange={url => setForm(f => ({ ...f, banner_image_url: url }))}
-                  uploadLabel="Upload Banner"
-                  aspectRatio="16/5"
-                />
-              </div>
-
-              {/* Banner Layout + Color Scheme - shared with Update Builder Profile */}
-              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Banner Layout & Color Scheme</p>
-                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>Choose how your storefront header is laid out and pick a fallback color used for your banner and builder card whenever you haven't uploaded images. Uploaded photos always take priority.</p>
-                <StorefrontStylePickers form={form} setForm={setForm} />
-              </div>
-
-              {/* Logo - optional, appears in storefront header */}
-              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Shop Logo <span className="font-normal" style={{ color: "#9A9A9A" }}>(optional)</span></p>
-                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>Appears next to your shop name in the storefront header. If you don't have one yet, skip this - you can always add it later from your dashboard.</p>
-                <StorefrontImageUploader
-                  imageUrl={form.logo_url}
-                  onChange={url => setForm(f => ({ ...f, logo_url: url }))}
-                  uploadLabel="Upload Logo"
-                  aspectRatio="4/3"
-                  objectFit="contain"
-                />
-              </div>
-
-              {/* Elevated moment - this is the visual centrepiece of the flow */}
-              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="flex-1">
-                    <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>
-                      {shopName ? `Your ${shopName} gallery` : "Your craft gallery"}
-                    </p>
-                    <p className="text-xs leading-relaxed" style={{ color: "#7A7A7A" }}>
-                      Workshop and process photos are what make buyers feel confident before they ever send a message. Show your bench, a build in progress, your materials - not just finished results. Start with 4-8 images. You can always add more.
-                    </p>
-                  </div>
-                </div>
-
-                {/* What to shoot */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5">
-                  {[
-                    { label: "Workshop", sub: "Where you work" },
-                    { label: "In Progress", sub: "Builds underway" },
-                    { label: "Materials", sub: "Tonewoods, grain" },
-                    { label: "Details", sub: "Craft up close" },
-                  ].map(({ label, sub }) => (
-                    <div
-                      key={label}
-                      className="flex flex-col items-center justify-center py-3 px-2 text-center"
-                      style={{ backgroundColor: "#F5F3EF", border: "1px solid #E8E4DC" }}
-                    >
-                      <span className="text-xs font-semibold mb-0.5" style={{ color: "#3A3A3A" }}>{label}</span>
-                      <span className="text-xs" style={{ color: "#AAAAAA" }}>{sub}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <MediaUploader
-                  mediaUrls={form.media_urls || []}
-                  onChange={urls => setForm(f => ({ ...f, media_urls: urls }))}
-                />
-
-                {(form.media_urls || []).length > 0 && (
-                  <p className="text-xs mt-3 font-medium" style={{ color: "#90B89A" }}>
-                    {(form.media_urls || []).length} photo{(form.media_urls || []).length !== 1 ? "s" : ""} added - your storefront is taking shape ✓
-                  </p>
-                )}
-              </div>
-
-              {/* Intro video - secondary */}
-              <div className="border-t pt-6" style={{ borderColor: "#E3E0D8" }}>
-                <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "#8A8A8A" }}>Introduction Video <span className="normal-case font-normal">(optional)</span></p>
-                <p className="text-xs mb-4" style={{ color: "#9A9A9A" }}>A shop walkthrough or short interview adds a powerful human dimension to your storefront. Paste a YouTube or Vimeo link - it embeds directly on your builder page.</p>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Field label="Video URL">
-                    <input value={form.introduction_video_url || ""} onChange={e => setForm(f => ({ ...f, introduction_video_url: e.target.value }))} placeholder="https://youtube.com/watch?v=..." className="w-full border px-3 py-2.5 text-sm focus:outline-none" style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }} />
-                  </Field>
-                  <Field label="Video Caption">
-                    <input value={form.introduction_video_title || ""} onChange={e => setForm(f => ({ ...f, introduction_video_title: e.target.value }))} placeholder='e.g. "A day in my shop"' className="w-full border px-3 py-2.5 text-sm focus:outline-none" style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }} />
-                  </Field>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 4: Your Business */}
-          {step === 3 && (
-            <div className="space-y-6">
-
-              {/* Build credentials - framed as signal to buyers, not a form */}
-              <div className="border p-5" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#2F3E55" }}>Your experience</p>
-                <p className="text-xs mb-4" style={{ color: "#9A9A9A" }}>These figures appear on your storefront and help buyers understand the depth and pace of your work at a glance.</p>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Field label="Years Building">
-                    <Input field="years_experience" value={form.years_experience} onChange={updateForm} placeholder="e.g. 12" type="number" />
-                  </Field>
-                  <Field label="Total Instruments Built">
-                    <Input field="total_instruments_built" value={form.total_instruments_built} onChange={updateForm} placeholder="e.g. 150" type="number" />
-                  </Field>
-                  <Field label="Instruments Per Year">
-                    <Input field="instruments_per_year" value={form.instruments_per_year} onChange={updateForm} placeholder="e.g. 10" type="number" />
-                  </Field>
-                  <Field label="Typical Build Time">
-                    <Input field="typical_build_time" value={form.typical_build_time} onChange={updateForm} placeholder="e.g. 3-6 months" />
-                  </Field>
-                </div>
-              </div>
-
-              {/* What do you build */}
+              {/* Instrument categories (moved from the old business step) */}
               <SectionCard>
                 <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#2F3E55" }}>Instrument categories</p>
                 <p className="text-xs mb-4" style={{ color: "#9A9A9A" }}>Used to match your storefront with buyers searching by instrument type. Select all that apply.</p>
@@ -782,10 +581,10 @@ export default function BuilderOnboarding() {
                 </div>
               </SectionCard>
 
-              {/* What do you offer */}
+              {/* How you sell (moved from the old business step) */}
               <SectionCard>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#2F3E55" }}>How buyers can purchase</p>
-                <p className="text-xs mb-5" style={{ color: "#9A9A9A" }}>This shapes how buyers interact with your storefront - whether they're browsing finished instruments, requesting a custom quote, or both.</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#2F3E55" }}>How you sell</p>
+                <p className="text-xs mb-5" style={{ color: "#9A9A9A" }}>Stock builds are finished instruments with a set price. Custom builds are built to order after a buyer requests a quote. Choose both if you do both. This decides what you'll set up in Part 2.</p>
                 <div className="space-y-4">
                   <label
                     className="flex items-start gap-4 cursor-pointer p-4 border transition-all"
@@ -829,14 +628,215 @@ export default function BuilderOnboarding() {
                 </div>
               </SectionCard>
 
-              {/* Custom Build Examples - a separate set of photos from the Step 3
-                  workshop gallery. Promoted to its own top-level section so it
-                  doesn't read as a minor nested element. Optional, not required. */}
+              {/* Legal acceptance */}
+              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Before you continue</p>
+                <p className="text-xs mb-4 leading-relaxed" style={{ color: "#7A7A7A" }}>Please review and accept the Privacy Policy to create your builder profile.</p>
+                <LegalAcceptanceBlock
+                  checkboxes={[
+                    {
+                      id: "privacy_policy",
+                      label: <>I agree to the <LegalLink href={LEGAL_URLS.privacy_policy}>Privacy Policy</LegalLink>.</>,
+                    },
+                  ]}
+                  checked={legalChecked}
+                  onChange={(id, val) => setLegalChecked(prev => ({ ...prev, [id]: val }))}
+                  smallPrint='By continuing, you agree to the Privacy Policy.'
+                />
+              </div>
+            </div>
+          )}
+
+          {/* PART 1 - STEP 2: Your story */}
+          {screen === "story" && (
+            <div className="space-y-6">
+              <GuidanceCard>
+                <p className="text-xs font-semibold mb-1" style={{ color: "#333333" }}>What buyers connect with</p>
+                <p className="text-xs leading-relaxed" style={{ color: "#333333" }}>Buyers respond to specificity - your background, what you care about, how you work. A genuine story, at any stage of your career, is what makes someone choose to reach out. Start with a first draft and refine it whenever you're ready.</p>
+              </GuidanceCard>
+
+              {/* Writing prompts */}
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "#8A8A8A" }}>Need a starting point?</p>
+                <p className="text-xs mb-3" style={{ color: "#BBBBBB" }}>Tap a prompt to open it - use it as an anchor and let the rest follow.</p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {STORY_PROMPTS.map((p, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setActivePrompt(activePrompt === i ? null : i)}
+                      className="text-left px-4 py-3.5 border transition-all"
+                      style={{
+                        borderColor: activePrompt === i ? NAVY : "#E3E0D8",
+                        backgroundColor: activePrompt === i ? "#F0F4FA" : "#FFFFFF",
+                        boxShadow: activePrompt === i ? `inset 3px 0 0 ${NAVY}` : "none",
+                      }}
+                    >
+                      <p className="text-xs font-bold mb-0.5" style={{ color: activePrompt === i ? NAVY : "#3A3A3A" }}>{p.label}</p>
+                      {activePrompt === i
+                        ? <p className="text-xs leading-relaxed mt-1.5" style={{ color: "#4A5A6A" }}>{p.hint}</p>
+                        : <p className="text-xs" style={{ color: "#C0BDB8" }}>Expand →</p>
+                      }
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Story textarea - primary focal area */}
+              <div className="border" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                <div className="px-5 pt-5 pb-3">
+                  <label className="block text-sm font-bold mb-0.5" style={{ color: "#1A1A1A" }}>
+                    {shopName ? `The ${shopName} story` : "Your brand story"}
+                  </label>
+                  <p className="text-xs" style={{ color: "#9A9A9A" }}>In your own voice - honest, specific, and as long or short as feels right.</p>
+                </div>
+                <div className="px-5 pb-2">
+                  <textarea
+                    rows={13}
+                    value={form.brand_story || ""}
+                    onChange={e => setForm(f => ({ ...f, brand_story: e.target.value }))}
+                    placeholder={`e.g. "I started building guitars in my garage in 2012 after years of repairing them for friends. Today I build about ten instruments a year, mostly offset electrics and semi-hollow basses, using reclaimed and locally sourced tonewoods. Every build is set up and played by me before it ships."`}
+                    className="w-full border-0 px-0 py-0 text-sm focus:outline-none resize-none leading-relaxed"
+                    style={{ backgroundColor: "transparent", color: "#1A1A1A" }}
+                  />
+                </div>
+                <div className="flex items-center justify-between px-5 py-3" style={{ borderTop: "1px solid #F0EDE8" }}>
+                  <p className="text-xs" style={{ color: "#CCCCCC" }}>{form.brand_story?.length || 0} characters</p>
+                  {(form.brand_story?.length || 0) > 80 && (
+                    <p className="text-xs font-semibold" style={{ color: "#90B89A" }}>Strong start ✓</p>
+                  )}
+                </div>
+              </div>
+
+              <Field label="Tagline (optional)" hint="A short line that captures your shop's identity - appears beneath your name on your storefront.">
+                <Input field="tag_line" value={form.tag_line} onChange={updateForm} placeholder='e.g. "Handbuilt electric guitars from the Pacific Northwest"' />
+              </Field>
+
+              <Field label="Short Bio (optional)" hint="A brief public-facing introduction - shown on your profile card, in search results, and in other preview areas across the site. Your full story lives on your storefront.">
+                <textarea
+                  rows={2}
+                  value={form.bio || ""}
+                  onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
+                  placeholder="e.g. Builder of hand-carved electric guitars from Portland, OR. 15 years, ~120 instruments."
+                  className="w-full border px-3 py-2.5 text-sm focus:outline-none resize-none"
+                  style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }}
+                />
+              </Field>
+            </div>
+          )}
+
+          {/* PART 1 - STEP 3: Your photos */}
+          {screen === "photos" && (
+            <div className="space-y-8">
+
+              {/* One dropzone for 1-3 photos */}
+              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Add 1-3 photos</p>
+                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>A finished instrument, a build in progress, or your bench. Phone photos are fine - you can add more anytime from your dashboard.</p>
+                <PhotoPoolUploader
+                  photos={form.media_urls || []}
+                  onAdd={addPhoto}
+                  onRemove={removePhoto}
+                  max={3}
+                />
+              </div>
+
+              <div>
+                <p className="text-sm font-bold mb-4" style={{ color: "#1A1A1A" }}>We'll use your photos in two places:</p>
+
+                {/* Builder card */}
+                <div className="border p-5 mb-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                  <div className="grid lg:grid-cols-2 gap-6 items-start">
+                    <div>
+                      <p className="text-sm font-semibold mb-1" style={{ color: "#1A1A1A" }}>Your builder card</p>
+                      <p className="text-xs leading-relaxed mb-3" style={{ color: "#7A7A7A" }}>How you appear on the Meet Our Builders page and in search results.</p>
+                      <PhotoCropPicker
+                        label="Card photo"
+                        sources={form.media_urls || []}
+                        sourceData={photoData}
+                        value={form.card_photo_url}
+                        onChange={url => setForm(f => ({ ...f, card_photo_url: url }))}
+                        aspectRatio="4/3"
+                        exportWidth={1200}
+                        exportHeight={900}
+                        emptyHint="Add a photo above, then crop it to your card shape."
+                      />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#9A9A9A" }}>Live preview</p>
+                      <div className="max-w-xs">
+                        <BuilderCardPreview builder={form} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Storefront banner */}
+                <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                  <div className="grid lg:grid-cols-2 gap-6 items-start">
+                    <div>
+                      <p className="text-sm font-semibold mb-1" style={{ color: "#1A1A1A" }}>Your storefront banner</p>
+                      <p className="text-xs leading-relaxed mb-3" style={{ color: "#7A7A7A" }}>The wide image across the top of your storefront.</p>
+                      <PhotoCropPicker
+                        label="Banner photo"
+                        sources={form.media_urls || []}
+                        sourceData={photoData}
+                        value={form.banner_image_url}
+                        onChange={url => setForm(f => ({ ...f, banner_image_url: url, storefront_layout: url ? "showcase" : "classic" }))}
+                        aspectRatio="16/5"
+                        exportWidth={1600}
+                        exportHeight={500}
+                        emptyHint="Add a photo above, then crop it to a wide banner."
+                      />
+                      <p className="text-xs mt-4 leading-relaxed" style={{ color: "#7A7A7A" }}>Don't have the right photo yet? Skip it. Your storefront will use your color theme, and you can add or change photos anytime from your dashboard.</p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#9A9A9A" }}>Live preview</p>
+                      <StorefrontHeaderPreview builder={form} showStory={false} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Color theme */}
+              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Pick a color theme</p>
+                <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>Pick a color theme. It's used for your banner and builder card whenever you haven't added a photo, and it's a good backup while you find the right image.</p>
+                <StorefrontStylePickers form={form} setForm={setForm} showLayout={false} />
+              </div>
+            </div>
+          )}
+
+          {/* YOUR BUSINESS */}
+          {screen === "business" && (
+            <div className="space-y-6">
+
+              {/* Build credentials - framed as signal to buyers, not a form */}
+              <div className="border p-5" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#2F3E55" }}>Your experience</p>
+                <p className="text-xs mb-4" style={{ color: "#9A9A9A" }}>These figures appear on your storefront and help buyers understand the depth and pace of your work at a glance.</p>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Field label="Years Building">
+                    <Input field="years_experience" value={form.years_experience} onChange={updateForm} placeholder="e.g. 12" type="number" />
+                  </Field>
+                  <Field label="Total Instruments Built">
+                    <Input field="total_instruments_built" value={form.total_instruments_built} onChange={updateForm} placeholder="e.g. 150" type="number" />
+                  </Field>
+                  <Field label="Instruments Per Year">
+                    <Input field="instruments_per_year" value={form.instruments_per_year} onChange={updateForm} placeholder="e.g. 10" type="number" />
+                  </Field>
+                  <Field label="Typical Build Time">
+                    <Input field="typical_build_time" value={form.typical_build_time} onChange={updateForm} placeholder="e.g. 3-6 months" />
+                  </Field>
+                </div>
+              </div>
+
+              {/* Custom Build Examples - only if the builder offers custom builds */}
               {form.offers_custom_builds && (
                 <div className="space-y-3">
                   <div className="px-4 py-3 border-l-2" style={{ borderColor: NAVY, backgroundColor: "#F2F5FA" }}>
                     <p className="text-xs leading-relaxed" style={{ color: "#4A5A6A" }}>
-                      <span className="font-semibold" style={{ color: NAVY }}>Heads up:</span> these are different from your workshop gallery photos from Step 3. Add examples of finished custom work here, if you have any yet. You can always add these later from your dashboard.
+                      <span className="font-semibold" style={{ color: NAVY }}>Heads up:</span> these are different from the photos you added in Part 1. Add examples of finished custom work here, if you have any yet. You can always add these later from your dashboard.
                     </p>
                   </div>
                   <CustomBuildExamples form={form} setForm={setForm} />
@@ -850,8 +850,8 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
-          {/* STEP 5: Shop Policies */}
-          {step === 4 && (
+          {/* SHOP POLICIES */}
+          {screen === "policies" && (
             <div>
               <GuidanceCard>
                 <p className="text-xs font-semibold mb-1" style={{ color: "#333333" }}>How these policies are used</p>
@@ -894,8 +894,8 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
-          {/* STEP 6: Buyer References */}
-          {step === 5 && (
+          {/* REFERENCES */}
+          {screen === "references" && (
             <div className="space-y-6">
               <GuidanceCard>
                 <p className="text-xs font-semibold mb-1" style={{ color: "#333333" }}>Why references help</p>
@@ -912,8 +912,8 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
-          {/* STEP 7: Connect Stripe */}
-          {step === 6 && (
+          {/* PAYMENTS */}
+          {screen === "stripe" && (
             <div className="space-y-6">
 
               {/* How it works - three simple steps */}
@@ -946,8 +946,8 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
-          {/* STEP 8: Complete / Next Steps */}
-          {step === 7 && (
+          {/* NEXT STEPS */}
+          {screen === "complete" && (
             <div className="space-y-6">
 
               {/* What's complete */}
@@ -1022,7 +1022,7 @@ export default function BuilderOnboarding() {
 
           {/* ── NAV BUTTONS ── */}
           <div className="flex items-center justify-between mt-12 pt-6" style={{ borderTop: "1px solid #E8E4DC" }}>
-            {step > 0 ? (
+            {screenIdx > 0 ? (
               <button
                 type="button"
                 onClick={handleBack}
@@ -1036,7 +1036,7 @@ export default function BuilderOnboarding() {
               </button>
             ) : <div />}
 
-            {step < STEPS.length - 1 ? (
+            {screen !== "complete" ? (
               <div className="flex items-center gap-3">
                 {profile && (
                   <button
@@ -1054,11 +1054,11 @@ export default function BuilderOnboarding() {
                 <button
                   type="button"
                   onClick={handleNext}
-                  disabled={saving || (step === 4 && !policyConfirmed) || (step === 0 && !legalChecked.privacy_policy)}
+                  disabled={nextDisabled}
                   className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
-                  style={{ backgroundColor: (saving || (step === 4 && !policyConfirmed) || (step === 0 && !legalChecked.privacy_policy)) ? "#AAAAAA" : NAVY, letterSpacing: "0.01em" }}
+                  style={{ backgroundColor: nextDisabled ? "#AAAAAA" : NAVY, letterSpacing: "0.01em" }}
                 >
-                  {saving ? "Saving..." : step === 0 ? "Save & Continue" : step === 4 ? "Save Policies & Continue" : "Save & Continue"} <ArrowRight className="w-4 h-4" />
+                  {saving ? "Saving..." : nextLabel} <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             ) : (
@@ -1087,11 +1087,12 @@ export default function BuilderOnboarding() {
             )}
           </div>
 
-          {step < STEPS.length - 1 && (
+          {screen !== "complete" && (
             <p className="text-center text-xs mt-4" style={{ color: "#C8C4BC" }}>
               Progress is saved automatically when you continue.
             </p>
           )}
+          </>)}
         </div>
       </div>
     </div>

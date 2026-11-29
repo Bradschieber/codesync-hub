@@ -59,10 +59,11 @@ const LAYOUTS = [
   },
 ];
 
-export default function StorefrontStylePickers({ form, setForm }) {
+export default function StorefrontStylePickers({ form, setForm, showLayout = true }) {
   return (
     <div className="space-y-6">
       {/* Layout Picker */}
+      {showLayout && (
       <div>
         <label className="block text-xs font-medium text-stone-600 mb-3">Banner Layout</label>
         <div className="grid grid-cols-2 gap-3">
@@ -85,6 +86,7 @@ export default function StorefrontStylePickers({ form, setForm }) {
           <p className="text-xs text-amber-600 mt-2">💡 "Banner Showcase" works best with a banner image uploaded above.</p>
         )}
       </div>
+      )}
 
       {/* Color Scheme */}
       <div>

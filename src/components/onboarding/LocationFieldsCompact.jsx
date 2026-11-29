@@ -1,0 +1,97 @@
+import { ALLOWED_COUNTRIES } from "@/lib/countries";
+
+const COUNTRIES = ALLOWED_COUNTRIES.map(c => c.label);
+
+const US_STATES = [
+  "Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut",
+  "Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa",
+  "Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan",
+  "Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire",
+  "New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio",
+  "Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota",
+  "Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia",
+  "Wisconsin","Wyoming","District of Columbia"
+];
+
+const CA_PROVINCES = [
+  "Alberta","British Columbia","Manitoba","New Brunswick","Newfoundland and Labrador",
+  "Northwest Territories","Nova Scotia","Nunavut","Ontario","Prince Edward Island",
+  "Quebec","Saskatchewan","Yukon"
+];
+
+const INPUT_STYLE = { borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" };
+
+function Label({ children }) {
+  return <label className="block text-xs font-semibold mb-1" style={{ color: "#5A5A5A" }}>{children}</label>;
+}
+
+/**
+ * City / state / country only — no street address or postal code. Used in
+ * Part 1 Step 1 so the builder isn't asked for a full address up front.
+ */
+export default function LocationFieldsCompact({ form, setForm }) {
+  const country = form.business_country || "";
+  const showStateDropdown = country === "United States" || country === "Canada";
+  const stateOptions = country === "Canada" ? CA_PROVINCES : US_STATES;
+  const stateLabel = country === "Canada" ? "Province / Territory" : country === "United States" ? "State" : "State / Region";
+
+  function updateLocation(updates) {
+    const next = { ...form, ...updates };
+    next.location = [next.business_city, next.business_state, next.business_country]
+      .filter(Boolean).join(", ");
+    setForm(next);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <Label>Country *</Label>
+        <select
+          value={form.business_country || ""}
+          onChange={e => updateLocation({ business_country: e.target.value, business_state: "" })}
+          className="w-full border px-3 py-2.5 text-sm focus:outline-none"
+          style={INPUT_STYLE}
+        >
+          <option value="">Select country…</option>
+          {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <Label>City</Label>
+          <input
+            value={form.business_city || ""}
+            onChange={e => updateLocation({ business_city: e.target.value })}
+            placeholder="e.g. Asheville"
+            className="w-full border px-3 py-2.5 text-sm focus:outline-none"
+            style={INPUT_STYLE}
+          />
+        </div>
+
+        <div>
+          <Label>{stateLabel}</Label>
+          {showStateDropdown ? (
+            <select
+              value={form.business_state || ""}
+              onChange={e => updateLocation({ business_state: e.target.value })}
+              className="w-full border px-3 py-2.5 text-sm focus:outline-none"
+              style={INPUT_STYLE}
+            >
+              <option value="">Select…</option>
+              {stateOptions.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          ) : (
+            <input
+              value={form.business_state || ""}
+              onChange={e => updateLocation({ business_state: e.target.value })}
+              placeholder="e.g. Bavaria"
+              className="w-full border px-3 py-2.5 text-sm focus:outline-none"
+              style={INPUT_STYLE}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
