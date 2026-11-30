@@ -1,6 +1,6 @@
 {
   "name": "Onboarding Abandonment Reminders",
-  "description": "Scans all builders who started onboarding but haven't completed it. Sends up to 3 reminders (24h, 72h, 1 week after last activity) via email and/or SMS per their Step 4 notification preferences. Stops permanently after the 3rd reminder.",
+  "description": "Scans all builders who started onboarding but haven't completed it. Sends up to 3 reminders (24h, 72h, 1 week after last activity) via email and/or SMS per their notification preferences, matched to where each builder actually stopped (storefront basics, first build, go-live checklist, or connecting payments). Stops permanently after the 3rd reminder.",
   "trigger": {
     "condition": null,
     "config": {
@@ -12,7 +12,7 @@
       "timezone": "UTC",
       "interval_value": 1,
       "interval_unit": "hours",
-      "interval_anchor": "2026-08-23T22:53:07.925000",
+      "interval_anchor": "2026-08-23T22:53:07.925000Z",
       "ends_type": "never",
       "ends_on_date": null,
       "ends_after_count": null
