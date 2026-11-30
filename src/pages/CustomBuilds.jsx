@@ -17,7 +17,14 @@ export default function CustomBuilds() {
   async function loadData() {
     try { const u = await base44.auth.me(); setUser(u); } catch {}
     const data = await base44.entities.CustomBuildListing.filter({ is_published: true }, "-created_date", 100);
-    setListings(data);
+    // A listing only shows while its builder still offers custom builds; nothing is deleted, so
+    // turning custom builds back on restores it exactly as the builder left it.
+    const builderIds = [...new Set(data.map(l => l.builder_id).filter(Boolean))];
+    const profiles = builderIds.length
+      ? await base44.entities.UserProfile.filter({ id: { $in: builderIds } })
+      : [];
+    const openBuilderIds = new Set(profiles.filter(p => p.offers_custom_builds === true).map(p => p.id));
+    setListings(data.filter(l => openBuilderIds.has(l.builder_id)));
     setLoading(false);
   }
 
