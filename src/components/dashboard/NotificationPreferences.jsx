@@ -1,7 +1,7 @@
 import { Bell, Mail, MessageCircle } from "lucide-react";
 import { normalizePhoneToE164 } from "@/lib/phone";
 
-export default function NotificationPreferences({ form, setForm, error }) {
+export default function NotificationPreferences({ form, setForm, error, note }) {
   const notifyEmail = form?.notify_email !== false;
   const notifySms = form?.notify_sms || false;
   const phone = form?.notification_phone || "";
@@ -55,6 +55,11 @@ export default function NotificationPreferences({ form, setForm, error }) {
             />
             <p className="text-xs text-gray-400 mt-1">Mobile number for texts.</p>
             {error && <p className="text-xs mt-1" style={{ color: "#B00020" }}>{error}</p>}
+            {note && (
+              <p className="text-xs mt-2 leading-relaxed px-3 py-2" style={{ color: "#4A5A6A", backgroundColor: "#F2F5FA" }}>
+                {note}
+              </p>
+            )}
           </div>
         )}
       </div>

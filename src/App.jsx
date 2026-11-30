@@ -30,6 +30,7 @@ import AdminAcceptanceAuditTrail from './pages/AdminAcceptanceAuditTrail';
 import AdminAnalytics from './pages/AdminAnalytics';
 import AdminContactMessages from './pages/AdminContactMessages';
 import BuilderQuickStartGuide from './pages/BuilderQuickStartGuide';
+import BuilderChecklistItem from './pages/BuilderChecklistItem';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -80,6 +81,7 @@ const AuthenticatedApp = () => {
       ))}
       <Route path="/DashboardWorkshop" element={<LayoutWrapper currentPageName="DashboardWorkshop"><DashboardWorkshop /></LayoutWrapper>} />
       <Route path="/BuilderOnboarding" element={<BuilderOnboarding />} />
+      <Route path="/BuilderChecklistItem" element={<LayoutWrapper currentPageName="BuilderChecklistItem"><BuilderChecklistItem /></LayoutWrapper>} />
       <Route path="/AdminUserAccounts" element={<LayoutWrapper currentPageName="AdminUserAccounts"><AdminUserAccounts /></LayoutWrapper>} />
       <Route path="/AdminLegalDocuments" element={<LayoutWrapper currentPageName="AdminLegalDocuments"><AdminLegalDocuments /></LayoutWrapper>} />
       <Route path="/AdminLegalDocumentEdit" element={<LayoutWrapper currentPageName="AdminLegalDocumentEdit"><AdminLegalDocumentEdit /></LayoutWrapper>} />

@@ -2,10 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
-import {
-  Check, ArrowRight, ArrowLeft, BookOpen,
-  ChevronDown, ChevronUp, Lock, DollarSign, Building2
-} from "lucide-react";
+import { Check, ArrowRight, ArrowLeft, BookOpen } from "lucide-react";
 import StorefrontStylePickers from "../components/builder/StorefrontStylePickers";
 import OnboardingProgress from "../components/onboarding/OnboardingProgress";
 import OnboardingWelcome from "../components/onboarding/OnboardingWelcome";
@@ -14,18 +11,12 @@ import PhotoCropPicker from "../components/onboarding/PhotoCropPicker";
 import BuilderCardPreview from "../components/onboarding/BuilderCardPreview";
 import StorefrontHeaderPreview from "../components/onboarding/StorefrontHeaderPreview";
 import LocationFieldsCompact from "../components/onboarding/LocationFieldsCompact";
-import PoliciesEditor from "../components/dashboard/PoliciesEditor";
-import ReferencesSection from "../components/dashboard/ReferencesSection";
-import { track } from "@/lib/analytics";
 import CustomBuildExamples from "../components/dashboard/CustomBuildExamples";
 import LegalAcceptanceBlock from "../components/legal/LegalAcceptanceBlock";
 import LegalLink from "../components/legal/LegalLink";
 import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "../lib/legalConfig";
-import StripeConnectOnboarding from "../components/builder/StripeConnectOnboarding";
-import NotificationPreferences from "../components/dashboard/NotificationPreferences";
 import ProductListingForm, { INITIAL_PRODUCT_FORM } from "../components/listings/ProductListingForm";
 import { buildProductPayload } from "@/lib/listingPayload";
-import { sendSmsWelcome } from "@/lib/smsWelcome";
 import {
   BANNER_CROP_ASPECT,
   BANNER_EXPORT_WIDTH,
@@ -90,11 +81,6 @@ const SCREENS = [
   { key: "preview",    label: "Storefront preview" },
   { key: "build",      label: "Add your first build" },
   { key: "ready",      label: "Shop is set up" },
-  { key: "business",   label: "Your Business" },
-  { key: "policies",   label: "Shop Policies" },
-  { key: "references", label: "References" },
-  { key: "stripe",     label: "Payments" },
-  { key: "complete",   label: "Next Steps" },
 ];
 
 // Where a returning builder lands: first incomplete screen of the new Part 1.
@@ -105,7 +91,8 @@ function resumeScreen(p) {
   );
   if (!hasBasics) return "basics";
   if (!(p.brand_story && p.brand_story.trim())) return "story";
-  return "photos";
+  if (!(p.media_urls || []).length) return "photos";
+  return "preview";
 }
 
 const INSTRUMENT_TYPES = ["Electric Guitars", "Acoustic Guitars", "Electric Bass Guitars", "Acoustic Electric Bass Guitars", "Other"];
@@ -126,63 +113,6 @@ function firstSentence(text) {
   return (match ? match[0] : t).trim();
 }
 
-// ── Stripe FAQ Accordion ─────────────────────────────────────────────
-
-const STRIPE_FAQ = [
-  {
-    q: "What is Stripe?",
-    a: "Stripe is the payment platform used by millions of businesses worldwide - including marketplaces like Stringed Collective. It's the same technology behind checkout at companies like Shopify, Lyft, and Amazon. When you connect your Stripe account, you're setting up a secure way for us to send you your earnings."
-  },
-  {
-    q: "Is there any risk to connecting my bank account?",
-    a: "No. Stripe is a regulated financial service and one of the most trusted payment processors in the world. Connecting your account does not give Stringed Collective access to your bank - it only allows us to send you money. Your banking details are encrypted and managed entirely by Stripe."
-  },
-  {
-    q: "Do I need an existing Stripe account?",
-    a: "No. If you don't have one, Stripe will guide you through creating a free account as part of the setup process. It takes about 5 minutes. You'll need a bank account and a government-issued ID for identity verification."
-  },
-  {
-    q: "When do I actually get paid?",
-    a: "Once an order ships and the buyer confirms receipt, your payout is released. For first-time sales there's a short hold period while we verify everything went smoothly - this is standard practice and protects both buyers and builders. After that, funds typically arrive in your bank within 2-3 business days."
-  },
-  {
-    q: "What does Stringed Collective charge?",
-    a: "We charge a 5% marketplace fee on completed sales. Stripe also applies standard processing fees (typically 2.9% + 30¢ per transaction). These are deducted before your payout is sent - you'll always see a clear breakdown of what you earned."
-  },
-];
-
-function StripeExplainerFAQ() {
-  const [openIndex, setOpenIndex] = useState(null);
-  return (
-    <div className="border" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
-      <div className="px-5 py-4 border-b" style={{ borderColor: "#E3E0D8" }}>
-        <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "#5A5A5A" }}>Questions about Stripe?</p>
-      </div>
-      {STRIPE_FAQ.map((item, i) => (
-        <div key={i} style={{ borderTop: i > 0 ? "1px solid #F0EDE8" : "none" }}>
-          <button
-            type="button"
-            onClick={() => setOpenIndex(openIndex === i ? null : i)}
-            className="w-full flex items-center justify-between px-5 py-3.5 text-left transition-colors"
-            style={{ backgroundColor: openIndex === i ? "#F7F5F0" : "transparent" }}
-          >
-            <span className="text-sm font-medium" style={{ color: "#1A1A1A" }}>{item.q}</span>
-            {openIndex === i
-              ? <ChevronUp className="w-4 h-4 flex-shrink-0" style={{ color: "#9A9A9A" }} />
-              : <ChevronDown className="w-4 h-4 flex-shrink-0" style={{ color: "#C0C0C0" }} />
-            }
-          </button>
-          {openIndex === i && (
-            <div className="px-5 pb-4">
-              <p className="text-xs leading-relaxed" style={{ color: "#5A5A5A" }}>{item.a}</p>
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // ── Main Component ───────────────────────────────────────────────────
 
 export default function BuilderOnboarding() {
@@ -199,11 +129,8 @@ export default function BuilderOnboarding() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activePrompt, setActivePrompt] = useState(null);
-  const [policyConfirmed, setPolicyConfirmed] = useState(false);
   const [legalChecked, setLegalChecked] = useState({ privacy_policy: false, terms_of_use: false, builder_terms: false });
   const [legalAcceptanceLogged, setLegalAcceptanceLogged] = useState(false);
-  const [step8LegalLogged, setStep8LegalLogged] = useState(false);
-  const [smsError, setSmsError] = useState(null);
   const [listingForm, setListingForm] = useState(INITIAL_PRODUCT_FORM);
   const [uploadingListingImage, setUploadingListingImage] = useState(false);
   const [savingBuild, setSavingBuild] = useState(false);
@@ -227,7 +154,6 @@ export default function BuilderOnboarding() {
         // Returning builders have already accepted terms - pre-check and mark as logged
         setLegalChecked({ privacy_policy: true, terms_of_use: true, builder_terms: true });
         setLegalAcceptanceLogged(true);
-        setStep8LegalLogged(true);
       } else {
         setProfile(null);
         setForm({
@@ -290,40 +216,12 @@ export default function BuilderOnboarding() {
       });
       setLegalAcceptanceLogged(true);
     }
-    // On policies screen, log acceptance if confirmed
-    if (screen === "policies" && policyConfirmed) {
-      const snapshotVersion = new Date().toISOString().slice(0, 10);
-      await logLegalAcceptance(base44, {
-        user,
-        agreementType: "builder_policy_confirmation",
-        checkboxLabels: ["I confirm that these builder-defined policies are accurate and understand that the policies shown at the time of purchase will govern the applicable transaction."],
-        documentUrls: [LEGAL_URLS.builder_terms],
-        versions: {
-          builder_terms: LEGAL_VERSIONS.builder_terms,
-          builder_policy_snapshot: snapshotVersion,
-        },
-        sourceScreen: "BuilderOnboarding/Policies",
-      });
-    }
     if (screen === "photos") {
       const layout = form.banner_image_url ? "showcase" : "classic";
       setForm(f => ({ ...f, storefront_layout: layout }));
       await saveProfile({ storefront_layout: layout });
     } else {
       await saveProfile();
-    }
-    // Opting in to texts sends one welcome message - the backend records it so it only goes once.
-    if (screen === "business" && form.notify_sms && form.notification_phone) {
-      const sms = await sendSmsWelcome({
-        phone: form.notification_phone,
-        first_name: form.first_name || form.display_name,
-        shop_name: form.business_name,
-      });
-      if (!sms.ok) {
-        setSmsError(sms.error);
-        return;
-      }
-      setSmsError(null);
     }
     if (screenIdx < SCREENS.length - 1) setScreen(SCREENS[screenIdx + 1].key);
   }
@@ -338,31 +236,12 @@ export default function BuilderOnboarding() {
     if (screenIdx > 0) setScreen(SCREENS[screenIdx - 1].key);
   }
 
-  async function handleLaunch() {
-    // On final step, log Terms of Use and Builder Terms acceptance (only once)
-    if (!step8LegalLogged) {
-      await logLegalAcceptance(base44, {
-        user,
-        agreementType: "builder_account_creation",
-        checkboxLabels: [
-          "I agree to the Terms of Use.",
-          "I agree to the Builder Terms.",
-        ],
-        documentUrls: [LEGAL_URLS.terms_of_use, LEGAL_URLS.builder_terms],
-        versions: {
-          terms_of_use: LEGAL_VERSIONS.terms_of_use,
-          builder_terms: LEGAL_VERSIONS.builder_terms,
-        },
-        sourceScreen: "BuilderOnboarding/Step8",
-      });
-      setStep8LegalLogged(true);
-    }
-    await saveProfile({ onboarding_completed_at: new Date().toISOString() });
-    track.builder.onboardingCompleted({ business_name: form.business_name, user_id: user?.id });
+  async function handleSaveAndExit() {
+    await saveProfile();
     navigate(createPageUrl("Dashboard"));
   }
 
-  async function handleSaveAndExit() {
+  async function handleGoToChecklist() {
     await saveProfile();
     navigate(createPageUrl("Dashboard"));
   }
@@ -425,8 +304,7 @@ export default function BuilderOnboarding() {
       !form.business_city ||
       !form.business_country ||
       !(form.offers_stock_builds || form.offers_custom_builds)
-    ))
-    || (screen === "policies" && !policyConfirmed);
+    ));
   const buildBoth = !!(form.offers_stock_builds && form.offers_custom_builds);
   const customReady = !!(form.custom_build_description?.trim() || (form.custom_build_examples || []).length > 0);
   const listingReady = !!(listingForm.name?.trim() && listingForm.price);
@@ -442,8 +320,7 @@ export default function BuilderOnboarding() {
   const nextLabel =
     screen === "basics" ? "Continue to your story" :
     screen === "story" ? "Continue to photos" :
-    screen === "photos" ? "See your storefront" :
-    screen === "policies" ? "Save Policies & Continue" : "Save & Continue";
+    screen === "photos" ? "See your storefront" : "Save & Continue";
 
   if (loading) return (
     <div className="fixed inset-0 flex items-center justify-center" style={{ backgroundColor: "#FFFFFF" }}>
@@ -548,14 +425,14 @@ export default function BuilderOnboarding() {
           {screen === "ready" && (
             <div>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Your shop is set up.</h1>
-              <p className="text-base leading-relaxed mb-8" style={{ color: "#5A5A5A" }}>Nice work. A few more things get you ready to go live: your shop policies, references, and payments. You can finish them now or come back anytime.</p>
+              <p className="text-base leading-relaxed mb-8" style={{ color: "#5A5A5A" }}>Nice work. A few more things get you ready to go live. They're on your dashboard as a checklist you can finish in any order, at your own pace.</p>
               <button
                 type="button"
-                onClick={() => setScreen("business")}
+                onClick={handleGoToChecklist}
                 className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
                 style={{ backgroundColor: NAVY, letterSpacing: "0.01em" }}
               >
-                Continue <ArrowRight className="w-4 h-4" />
+                Go to my checklist <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           )}
@@ -584,34 +461,6 @@ export default function BuilderOnboarding() {
               <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#AAAA9A", letterSpacing: "0.12em" }}>Part 2</p>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Add your first build</h1>
               <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>A storefront with at least one build gets far more attention from buyers than an empty one. This is the most important step in getting discovered.</p>
-            </>}
-            {screen === "business" && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>
-                {shopName ? `How ${shopName} works.` : "How your shop works."}
-              </h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>A little about your experience and how buyers reach you. You can refine any of this later from your dashboard.</p>
-            </>}
-            {screen === "policies" && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Set clear expectations for buyers.</h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>
-                {shopName
-                  ? `These policies shape how purchases work with ${shopName}. Clear terms help you and the buyer start from the same understanding - and create a stronger working relationship from the beginning.`
-                  : "These policies shape how purchases work on your storefront. Clear terms help you and the buyer start from the same understanding - and create a stronger working relationship from the beginning."}
-              </p>
-            </>}
-            {screen === "references" && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Add buyer references.</h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>A few words from past buyers can help new customers feel more confident reaching out. This step is optional - you can add references now or later from your dashboard.</p>
-            </>}
-            {screen === "stripe" && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Set up how you get paid.</h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Stringed Collective uses Stripe to send your earnings directly to your bank account. It's secure, straightforward, and takes about 5 minutes to set up.</p>
-            </>}
-            {screen === "complete" && <>
-              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Your storefront foundation is complete.</h1>
-              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>
-                You've completed your builder profile, shop details, and policies. To submit your storefront for review, add at least one complete listing - a stock instrument or a custom build offering - that buyers can explore.
-              </p>
             </>}
           </div>
 
@@ -999,207 +848,6 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
-          {/* YOUR BUSINESS */}
-          {screen === "business" && (
-            <div className="space-y-6">
-
-              {/* Build credentials - framed as signal to buyers, not a form */}
-              <div className="border p-5" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#2F3E55" }}>Your experience</p>
-                <p className="text-xs mb-4" style={{ color: "#9A9A9A" }}>These figures appear on your storefront and help buyers understand the depth and pace of your work at a glance.</p>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Field label="Years Building">
-                    <Input field="years_experience" value={form.years_experience} onChange={updateForm} placeholder="e.g. 12" type="number" />
-                  </Field>
-                  <Field label="Total Instruments Built">
-                    <Input field="total_instruments_built" value={form.total_instruments_built} onChange={updateForm} placeholder="e.g. 150" type="number" />
-                  </Field>
-                  <Field label="Instruments Per Year">
-                    <Input field="instruments_per_year" value={form.instruments_per_year} onChange={updateForm} placeholder="e.g. 10" type="number" />
-                  </Field>
-                  <Field label="Typical Build Time">
-                    <Input field="typical_build_time" value={form.typical_build_time} onChange={updateForm} placeholder="e.g. 3-6 months" />
-                  </Field>
-                </div>
-              </div>
-
-              {/* Notification preferences */}
-              <SectionCard>
-                <NotificationPreferences form={form} setForm={setForm} error={smsError} />
-              </SectionCard>
-            </div>
-          )}
-
-          {/* SHOP POLICIES */}
-          {screen === "policies" && (
-            <div>
-              <GuidanceCard>
-                <p className="text-xs font-semibold mb-1" style={{ color: "#333333" }}>How these policies are used</p>
-                <p className="text-xs leading-relaxed" style={{ color: "#333333" }}>These terms are embedded into purchase agreements on the platform to protect both you and the buyer. Don't worry about making them perfect on the first pass - you can revise them anytime from your dashboard.</p>
-              </GuidanceCard>
-              <PoliciesEditor form={form} setForm={setForm} />
-
-              {/* Policy confirmation */}
-              <div className="mt-8 border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Confirm your builder policies</p>
-                <p className="text-xs mb-4 leading-relaxed" style={{ color: "#7A7A7A" }}>
-                  These policies set expectations for buyers and will be incorporated into the applicable transaction agreement for custom-build orders.
-                </p>
-
-                {/* Policy summary */}
-                <div className="grid sm:grid-cols-2 gap-3 mb-5">
-                  {[
-                    { label: "Deposit policy", value: form.deposit_required ? `${form.deposit_type === "fixed" ? `$${form.deposit_fixed_amount}` : `${form.deposit_percent}%`} deposit required` : "No deposit required" },
-                    { label: "Expected build timeline", value: form.typical_build_time || "Not specified" },
-                    { label: "Return policy", value: form.returns_accepted === "yes" ? `Returns accepted (${form.return_window_days || "?"}d window)` : form.returns_accepted === "no" ? "No returns" : form.returns_accepted === "case_by_case" ? "Case-by-case" : "Not specified" },
-                    { label: "Warranty policy", value: form.warranty_duration || (form.warranty_coverage?.find(c => c.duration)?.duration ? "Coverage defined" : "Not specified") },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="px-3 py-2" style={{ backgroundColor: "#F7F5F2", border: "1px solid #ECEAE5" }}>
-                      <p className="text-xs font-semibold mb-0.5" style={{ color: "#5A5A5A" }}>{label}</p>
-                      <p className="text-xs" style={{ color: "#1A1A1A" }}>{value}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <LegalAcceptanceBlock
-                  checkboxes={[{
-                    id: "policy_confirm",
-                    label: "I confirm that these builder-defined policies are accurate and understand that the policies shown at the time of purchase will govern the applicable transaction.",
-                  }]}
-                  checked={{ policy_confirm: policyConfirmed }}
-                  onChange={(_, val) => setPolicyConfirmed(val)}
-                  smallPrint="You can update these policies later, but the version shown to the buyer at the time of purchase will apply to that order."
-                />
-              </div>
-            </div>
-          )}
-
-          {/* REFERENCES */}
-          {screen === "references" && (
-            <div className="space-y-6">
-              <GuidanceCard>
-                <p className="text-xs font-semibold mb-1" style={{ color: "#333333" }}>Why references help</p>
-                <p className="text-xs leading-relaxed" style={{ color: "#333333" }}>
-                  Buyer references act as social proof on your storefront. After our team verifies them, they help signal credibility to people discovering your work for the first time.
-                </p>
-              </GuidanceCard>
-              {profile ? (
-                <ReferencesSection profile={profile} />
-              ) : (
-                <p className="text-sm text-center py-10" style={{ color: "#9A9A9A" }}>Save your profile first to add references.</p>
-              )}
-              <p className="text-xs text-center" style={{ color: "#BBBBBB" }}>Most builders add references after they've made a few sales - you can always come back to this.</p>
-            </div>
-          )}
-
-          {/* PAYMENTS */}
-          {screen === "stripe" && (
-            <div className="space-y-6">
-
-              {/* How it works - three simple steps */}
-              <div className="border p-5 space-y-4" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
-                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "#2F3E55" }}>How payouts work</p>
-                <div className="space-y-3">
-                  {[
-                    { icon: Building2, label: "Buyer pays on Stringed Collective", sub: "Payment is processed securely at checkout - just like any trusted online store." },
-                    { icon: Lock,      label: "Funds are held safely by Stripe", sub: "Stringed Collective holds the payment on your behalf until the order is confirmed and shipped." },
-                    { icon: DollarSign, label: "Your earnings go straight to your bank", sub: "Once the order is complete, your payout is transferred directly to the bank account you connect during setup." },
-                  ].map(({ icon: Icon, label, sub }) => (
-                    <div key={label} className="flex items-start gap-3">
-                      <div className="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-full" style={{ backgroundColor: "#F0F4FA" }}>
-                        <Icon className="w-4 h-4" style={{ color: "#2F3E55" }} />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>{label}</p>
-                        <p className="text-xs mt-0.5 leading-relaxed" style={{ color: "#7A7A7A" }}>{sub}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Stripe connect widget */}
-              <StripeConnectOnboarding profile={form} onStatusUpdate={(updates) => setForm(f => ({ ...f, ...updates }))} />
-
-              {/* Collapsible FAQ */}
-              <StripeExplainerFAQ />
-            </div>
-          )}
-
-          {/* NEXT STEPS */}
-          {screen === "complete" && (
-            <div className="space-y-6">
-
-              {/* What's complete */}
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "#5A8A6A" }}>Complete</p>
-                <div className="space-y-2">
-                  {[
-                    { label: "Shop name & location", done: !!(form.business_name && (form.business_city || form.location)) },
-                    { label: "Builder story", done: !!(form.brand_story && form.brand_story.length > 80) },
-                    { label: "Craft photos", done: !!(form.media_urls && form.media_urls.length > 0) },
-                    { label: "Business details", done: !!(form.offers_stock_builds || form.offers_custom_builds) },
-                    { label: "Shop policies", done: !!(form.warranty_duration || form.returns_accepted || form.shipping_insurance_included) },
-                  ].map(({ label, done }) => (
-                    <div key={label} className="flex items-center gap-3 px-4 py-3 border" style={{
-                      borderColor: done ? "#C0DEC8" : "#E3E0D8",
-                      backgroundColor: done ? "#F4FBF6" : "#FAFAF8"
-                    }}>
-                      <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full"
-                        style={{ backgroundColor: done ? "#4A9A6A" : "#E3E0D8" }}>
-                        {done && <Check className="w-3 h-3 text-white" />}
-                      </div>
-                      <span className="text-sm" style={{ color: done ? "#1A5A3A" : "#9A9A9A" }}>{label}</span>
-                      <span className="ml-auto text-xs font-semibold" style={{ color: done ? "#4A9A6A" : "#BBBBBB" }}>
-                        {done ? "Complete" : "Not yet"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Required before launch */}
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "#333333" }}>Required before launch</p>
-                <div className="flex items-center gap-3 px-4 py-3 border" style={{ borderColor: "#D0D5DB", backgroundColor: "#F4F7FB" }}>
-                  <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full" style={{ backgroundColor: "#D0D5DB" }}>
-                    <span className="text-xs font-bold" style={{ color: "#333333" }}>1</span>
-                  </div>
-                  <span className="text-sm font-medium" style={{ color: "#333333" }}>First listing (stock or custom build)</span>
-                  <span className="ml-auto text-xs font-semibold" style={{ color: "#333333" }}>Add from dashboard</span>
-                </div>
-              </div>
-
-              {/* Context card */}
-              <div className="px-5 py-4 border-l-2" style={{ borderColor: NAVY, backgroundColor: "#F2F5FA" }}>
-                <p className="text-xs leading-relaxed" style={{ color: "#4A5A6A" }}>
-                  You can continue refining your profile anytime, but at least one completed listing is required before your storefront can be submitted for review.
-                </p>
-              </div>
-
-              {/* Legal acceptance - required before final submit */}
-              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
-                <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Before you submit for review</p>
-                <p className="text-xs mb-4 leading-relaxed" style={{ color: "#7A7A7A" }}>Please review and accept the following agreements to complete your builder profile.</p>
-                <LegalAcceptanceBlock
-                  checkboxes={[
-                    {
-                      id: "terms_of_use",
-                      label: <>I agree to the <LegalLink href={LEGAL_URLS.terms_of_use}>Terms of Use</LegalLink>.</>,
-                    },
-                    {
-                      id: "builder_terms",
-                      label: <>I agree to the <LegalLink href={LEGAL_URLS.builder_terms}>Builder Terms</LegalLink>.</>,
-                    },
-                  ]}
-                  checked={legalChecked}
-                  onChange={(id, val) => setLegalChecked(prev => ({ ...prev, [id]: val }))}
-                  smallPrint='By submitting for review, you agree to the Terms of Use and Builder Terms.'
-                />
-              </div>
-            </div>
-          )}
-
           {/* ── NAV BUTTONS ── */}
           {screen !== "build" && (<>
           <div className="flex items-center justify-between mt-12 pt-6" style={{ borderTop: "1px solid #E8E4DC" }}>
@@ -1217,62 +865,35 @@ export default function BuilderOnboarding() {
               </button>
             ) : <div />}
 
-            {screen !== "complete" ? (
-              <div className="flex items-center gap-3">
-                {profile && (
-                  <button
-                    type="button"
-                    onClick={handleSaveAndExit}
-                    disabled={saving}
-                    className="flex items-center gap-2 text-sm font-medium px-6 py-3 transition-all"
-                    style={{ color: "#7A7A7A", border: "1px solid #E0DDD8", backgroundColor: "transparent", letterSpacing: "0.01em" }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = "#C0BBB3"; e.currentTarget.style.color = "#4A4A4A"; }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = "#E0DDD8"; e.currentTarget.style.color = "#7A7A7A"; }}
-                  >
-                    Save & Exit
-                  </button>
-                )}
+            <div className="flex items-center gap-3">
+              {profile && (
                 <button
                   type="button"
-                  onClick={handleNext}
-                  disabled={nextDisabled}
-                  className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
-                  style={{ backgroundColor: nextDisabled ? "#AAAAAA" : NAVY, letterSpacing: "0.01em" }}
+                  onClick={handleSaveAndExit}
+                  disabled={saving}
+                  className="flex items-center gap-2 text-sm font-medium px-6 py-3 transition-all"
+                  style={{ color: "#7A7A7A", border: "1px solid #E0DDD8", backgroundColor: "transparent", letterSpacing: "0.01em" }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#C0BBB3"; e.currentTarget.style.color = "#4A4A4A"; }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = "#E0DDD8"; e.currentTarget.style.color = "#7A7A7A"; }}
                 >
-                  {saving ? "Saving..." : nextLabel} <ArrowRight className="w-4 h-4" />
+                  Save & Exit
                 </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-3">
-                {profile?.id && (
-                  <a
-                    href={createPageUrl("BuilderProfile") + `?id=${profile.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-2 text-sm font-medium px-6 py-3 border transition-all"
-                    style={{ color: NAVY, borderColor: NAVY, backgroundColor: "transparent" }}
-                  >
-                    Preview Storefront
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={handleLaunch}
-                  disabled={saving || !legalChecked.terms_of_use || !legalChecked.builder_terms}
-                  className="flex items-center gap-2 text-sm font-semibold px-8 py-3 text-white transition-all"
-                  style={{ backgroundColor: (saving || !legalChecked.terms_of_use || !legalChecked.builder_terms) ? "#AAAAAA" : NAVY, letterSpacing: "0.01em" }}
-                >
-                  {saving ? "Saving..." : <>Go to Builder Dashboard <ArrowRight className="w-4 h-4" /></>}
-                </button>
-              </div>
-            )}
+              )}
+              <button
+                type="button"
+                onClick={handleNext}
+                disabled={nextDisabled}
+                className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
+                style={{ backgroundColor: nextDisabled ? "#AAAAAA" : NAVY, letterSpacing: "0.01em" }}
+              >
+                {saving ? "Saving..." : nextLabel} <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {screen !== "complete" && (
-            <p className="text-center text-xs mt-4" style={{ color: "#C8C4BC" }}>
-              Progress is saved automatically when you continue.
-            </p>
-          )}
+          <p className="text-center text-xs mt-4" style={{ color: "#C8C4BC" }}>
+            Progress is saved automatically when you continue.
+          </p>
           </>)}
           </>)}
         </div>

@@ -454,11 +454,11 @@
     },
     "onboarding_step": {
       "type": "number",
-      "description": "Current onboarding step index (0-7) the builder last saved"
+      "description": "Current onboarding screen index the builder last saved (Part 1, Part 2)"
     },
     "onboarding_step_name": {
       "type": "string",
-      "description": "Label of the onboarding step the builder last saved (e.g. 'Your Story')"
+      "description": "Label of the onboarding screen the builder last saved (e.g. 'Your story')"
     },
     "onboarding_last_activity_at": {
       "type": "string",
@@ -468,7 +468,31 @@
     "onboarding_completed_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Timestamp when the builder completed onboarding (clicked Go to Builder Dashboard). Null or absent if not yet completed."
+      "description": "Timestamp when the builder finished onboarding and went live (submitted for review and connected payments). Null or absent if not yet completed."
+    },
+    "onboarding_submitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the builder submitted their storefront for review from the dashboard checklist."
+    },
+    "policies_confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the builder confirmed their shop policies in the dashboard checklist."
+    },
+    "notification_prefs_saved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the builder saved their notification preferences in the dashboard checklist."
+    },
+    "sms_welcome_failed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of the most recent failed SMS welcome text. Surfaced to admins for follow-up; cleared on a successful send."
+    },
+    "sms_welcome_error": {
+      "type": "string",
+      "description": "Reason the SMS welcome text could not be delivered, for admin follow-up."
     },
     "onboarding_reminders_sent": {
       "type": "number",

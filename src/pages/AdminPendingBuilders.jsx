@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Search, ShieldCheck, MapPin, CheckCircle, ArrowLeft, Clock } from "lucide-react";
+import { Search, ShieldCheck, MapPin, CheckCircle, ArrowLeft, Clock, AlertTriangle } from "lucide-react";
+import { adminChecklistSummary } from "@/lib/checklist";
 
 const NAVY = "#2F3E55";
 
@@ -13,6 +14,7 @@ export default function AdminPendingBuilders() {
   const [search, setSearch] = useState("");
   const [updating, setUpdating] = useState(null);
   const [confirming, setConfirming] = useState(null);
+  const [refCounts, setRefCounts] = useState({});
 
   useEffect(() => { loadData(); }, []);
 
@@ -22,7 +24,15 @@ export default function AdminPendingBuilders() {
       setUser(u);
       if (u.role !== "admin") { setLoading(false); return; }
       const data = await base44.entities.UserProfile.filter({ is_seller: true }, "-created_date", 200);
-      setBuilders(data.filter(b => !b.is_approved));
+      const pending = data.filter(b => !b.is_approved);
+      setBuilders(pending);
+      const ids = pending.map(b => b.id);
+      if (ids.length > 0) {
+        const refs = await base44.entities.BuilderReference.filter({ builder_id: { $in: ids } });
+        const counts = {};
+        refs.forEach(r => { counts[r.builder_id] = (counts[r.builder_id] || 0) + 1; });
+        setRefCounts(counts);
+      }
     } catch {
       base44.auth.redirectToLogin();
     }
@@ -124,6 +134,30 @@ export default function AdminPendingBuilders() {
                         <div className="flex items-center gap-4 mt-2 text-xs" style={{ color: "#9A9A9A" }}>
                           {b.years_experience > 0 && <span>{b.years_experience} yrs experience</span>}
                           {b.specialties?.length > 0 && <span>{b.specialties.join(", ")}</span>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                          {adminChecklistSummary(b, refCounts[b.id] || 0).map(({ label, done }) => (
+                            <span
+                              key={label}
+                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 border"
+                              style={{
+                                borderColor: done ? "#C0DEC8" : "#E3E0D8",
+                                backgroundColor: done ? "#F4FBF6" : "#FAFAF8",
+                                color: done ? "#3A6A4A" : "#9A9A9A",
+                              }}
+                            >
+                              {done
+                                ? <CheckCircle className="w-3 h-3" />
+                                : <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: "#D8D4CC" }} />
+                              }
+                              {label}
+                            </span>
+                          ))}
+                          {b.sms_welcome_failed_at && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1" style={{ backgroundColor: "#FDECEC", color: "#B00020" }}>
+                              <AlertTriangle className="w-3 h-3" /> SMS welcome failed
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs mt-1" style={{ color: "#BBBBBB" }}>
                           Applied {new Date(b.created_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}

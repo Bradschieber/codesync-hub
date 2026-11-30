@@ -4,7 +4,8 @@ import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { Package, Hammer, MessageSquare, User, Star, ShoppingBag, Plus, ArrowRight, RotateCcw, Users, ShieldCheck, Camera, X, Eye, Rocket, Check, BookOpen } from "lucide-react";
 import StripePayoutStatus from "../components/dashboard/StripePayoutStatus";
-import StripeConnectOnboarding from "../components/builder/StripeConnectOnboarding";
+import SetupChecklist from "../components/dashboard/SetupChecklist";
+import { checklistVisible } from "@/lib/checklist";
 
 const NAVY = "#1B2B4B";
 
@@ -19,6 +20,7 @@ export default function Dashboard() {
   const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [workshopPosts, setWorkshopPosts] = useState([]);
+  const [referenceCount, setReferenceCount] = useState(0);
   const [workshopPromptDismissed, setWorkshopPromptDismissed] = useState(() => sessionStorage.getItem("workshop_prompt_dismissed") === "1");
 
   useEffect(() => { loadDashboard(); }, []);
@@ -32,15 +34,17 @@ export default function Dashboard() {
         const p = profiles[0];
         setProfile(p);
         const builderName = p.business_name || p.display_name;
-        const [prods, customLists, reqs, msgs, revs, allOrders] = await Promise.all([
+        const [prods, customLists, reqs, msgs, revs, allOrders, refs] = await Promise.all([
           base44.entities.Product.filter({ builder_id: p.id }, "-created_date", 20),
           base44.entities.CustomBuildListing.filter({ builder_id: p.id }, "-created_date", 50),
           base44.entities.CustomBuildRequest.filter({ builder_id: p.id }, "-created_date", 20),
           base44.entities.Message.filter({ recipient_id: p.id }, "-created_date", 10),
           base44.entities.BuilderReview.filter({ builder_id: p.id }, "-created_date", 10),
           base44.entities.Order.list("-created_date", 200),
+          base44.entities.BuilderReference.filter({ builder_id: p.id }),
         ]);
         setProducts(prods);
+        setReferenceCount(refs.length);
         setCustomListings(customLists);
         setRequests(reqs);
         setMessages(msgs);
@@ -90,7 +94,7 @@ export default function Dashboard() {
   );
   const hasCompleteListing = hasCompleteProduct || hasCompleteCustomListing;
   const storefrontSetupComplete = !!(profile?.business_name && (profile?.business_city || profile?.location));
-  const showLaunchBanner = storefrontSetupComplete && !hasCompleteListing && !profile?.is_approved;
+  const showLaunchBanner = storefrontSetupComplete && !hasCompleteListing && !profile?.is_approved && !checklistVisible(profile);
 
   const avgRating = reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
   const pendingRequests = requests.filter(r => r.status === "pending").length;
@@ -140,11 +144,14 @@ export default function Dashboard() {
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stripe Connect Onboarding - shown when not complete */}
-        {profile?.stripe_onboarding_status !== "complete" && (
-          <StripeConnectOnboarding
+        {/* Go-live checklist - shown until the storefront is approved and payments are connected */}
+        {checklistVisible(profile) && (
+          <SetupChecklist
             profile={profile}
-            onStatusUpdate={(updates) => setProfile(p => ({ ...p, ...updates }))}
+            referenceCount={referenceCount}
+            productCount={products.length}
+            customListingCount={customListings.length}
+            onUpdated={(updated) => setProfile(p => ({ ...p, ...updated }))}
           />
         )}
 
