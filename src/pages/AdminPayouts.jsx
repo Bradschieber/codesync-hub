@@ -88,9 +88,12 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
   const canConfirmDelivery = ["shipment_verified", "shipped"].includes(order.current_status) && !order.delivery_confirmed;
   const canProcessPayout = relevantTI?.status === "ready_for_transfer";
 
-  // Release payout: order is delivered with awaiting_release status (with or without a TI)
+  // Release payout: a builder's first transaction is held until delivery is
+  // confirmed; from the second on, a verified tracking number is enough.
+  const isFirstTransaction = order.is_first_transaction ?? !builderProfile?.is_first_sale_completed;
+  const releaseGateMet = isFirstTransaction ? !!order.delivery_confirmed : !!order.tracking_verified;
   const canReleasePayout =
-    order.delivery_confirmed &&
+    releaseGateMet &&
     ["awaiting_release", "held_first_sale"].includes(order.payout_status) &&
     !order.final_payout_released;
 

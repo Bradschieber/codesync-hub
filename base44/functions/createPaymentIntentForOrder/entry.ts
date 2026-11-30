@@ -52,25 +52,21 @@ Deno.serve(async (req) => {
     const platformFeeCents = Math.round(subtotalCents * 0.05);
     const stripeFeeCents = estimateStripeFee(grossAmountCents);
 
-    // Application fee = platform fee + collected tax + card processing fee.
-    // This is a destination charge: Stripe moves the builder's share into their
-    // connected account at charge time, and the application fee is all the
-    // platform keeps. The builder is therefore paid exactly once, here — the
-    // payout step only records the release and never moves money again.
-    const applicationFeeCents = platformFeeCents + taxCents + stripeFeeCents;
-    const builderNetCents = grossAmountCents - applicationFeeCents;
+    // The charge is taken on the platform account and the funds stay there. The
+    // builder is paid later, by a single transfer when the payout is released —
+    // never at charge time.
+    // Tax is retained by the platform for remittance; the builder's share is the
+    // gross amount less the platform fee, the collected tax and the card fee.
+    const applicationFeeCents = platformFeeCents + taxCents;
+    const builderNetCents = grossAmountCents - applicationFeeCents - stripeFeeCents;
 
-    // First-sale protection: active until builder has completed one fully paid-out sale
+    // First-sale protection: the builder's first payout is held until delivery is confirmed
     const isFirstTransaction = !builder.is_first_sale_completed;
 
-    // Create Stripe PaymentIntent (destination charge model)
+    // Create Stripe PaymentIntent (funds held on the platform until payout release)
     const paymentIntent = await stripe.paymentIntents.create({
       amount: grossAmountCents,
       currency: 'usd',
-      application_fee_amount: applicationFeeCents,
-      transfer_data: {
-        destination: builder.stripe_account_id,
-      },
       metadata: {
         order_id: order.id,
         builder_id: order.builder_id,

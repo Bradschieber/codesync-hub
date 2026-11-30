@@ -1,4 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import Stripe from 'npm:stripe@14.21.0';
+
+const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
 Deno.serve(async (req) => {
   try {
@@ -16,10 +19,6 @@ Deno.serve(async (req) => {
 
     if (!['awaiting_release', 'held_first_sale'].includes(order.payout_status)) {
       return Response.json({ error: `Order payout status must be awaiting_release or held_first_sale, current: ${order.payout_status}` }, { status: 400 });
-    }
-
-    if (!order.delivery_confirmed) {
-      return Response.json({ error: 'Delivery must be confirmed before releasing payout' }, { status: 400 });
     }
 
     // Fetch builder profile — try by id, then user_id
@@ -56,6 +55,19 @@ Deno.serve(async (req) => {
         error_code: 'STRIPE_PAYOUTS_DISABLED',
         builder_id: order.builder_id,
       }, { status: 400 });
+    }
+
+    // Release rules: a builder's first transaction is held until delivery is
+    // confirmed for the supplied tracking number. From the second transaction on,
+    // a verified tracking number is enough to release the payout.
+    const isFirstTransaction = order.is_first_transaction ?? !builderProfile.is_first_sale_completed;
+
+    if (isFirstTransaction && !order.delivery_confirmed) {
+      return Response.json({ error: 'Delivery must be confirmed before releasing the builder\'s first payout' }, { status: 400 });
+    }
+
+    if (!isFirstTransaction && !order.tracking_verified) {
+      return Response.json({ error: 'A verified tracking number is required before releasing payout' }, { status: 400 });
     }
 
     // Calculate payout amounts
@@ -148,14 +160,48 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, message: 'Payout released (manual — no Stripe transfer, no real charge on order).', amount: builderNet });
     }
 
-    // The builder was already paid at charge time: this order was charged as a
-    // destination charge, so Stripe moved their share into their connected account
-    // then. Releasing the payout records that release — it must never move money
-    // a second time.
+    // Single payout: the funds have been held on the platform since the charge, and
+    // this is the one transfer that pays the builder.
+    await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+      status: 'transfer_initiated',
+    });
+
+    const transferAmountCents = Math.round(builderNet * 100);
+    let stripeTransfer;
+    try {
+      stripeTransfer = await stripe.transfers.create({
+        amount: transferAmountCents,
+        currency: 'usd',
+        destination: builderProfile.stripe_account_id,
+        metadata: {
+          transfer_instruction_id: ti.id,
+          order_id: order.id,
+          builder_id: order.builder_id,
+          platform: 'stringed_collective',
+        },
+      });
+    } catch (stripeError) {
+      await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+        status: 'failed',
+        failure_reason: stripeError.message,
+      });
+      await base44.asServiceRole.entities.Order.update(order.id, { payout_status: 'payout_failed' });
+      await base44.asServiceRole.entities.AuditLog.create({
+        event_type: 'TRANSFER_FAILED',
+        entity_type: 'TransferInstruction',
+        entity_id: ti.id,
+        order_id: order.id,
+        actor_user_id: user.id,
+        actor_role: 'admin',
+        details_json: { error: stripeError.message },
+      });
+      return Response.json({ error: 'Stripe transfer failed: ' + stripeError.message }, { status: 500 });
+    }
+
     await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
       status: 'succeeded',
+      stripe_transfer_id: stripeTransfer.id,
       actual_release_date: new Date().toISOString(),
-      admin_notes: `Released — paid at charge time (destination charge). ${adminNotes || ''}`.trim(),
     });
 
     await base44.asServiceRole.entities.Order.update(order.id, {
@@ -182,13 +228,13 @@ Deno.serve(async (req) => {
       actor_user_id: user.id,
       actor_role: 'admin',
       details_json: {
+        stripe_transfer_id: stripeTransfer.id,
         amount: builderNet,
         destination: builderProfile.stripe_account_id,
-        paid_at_charge: true,
       },
     });
 
-    return Response.json({ success: true, amountReleased: builderNet, paidAtCharge: true });
+    return Response.json({ success: true, stripeTransferId: stripeTransfer.id, amountTransferred: builderNet });
 
   } catch (error) {
     console.error('releasePayout error:', error);
