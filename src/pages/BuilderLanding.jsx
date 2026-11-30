@@ -46,7 +46,7 @@ const WHAT_YOU_GET = [
     icon: CreditCard,
     title: "Buyer financing",
     badge: "Coming soon",
-    body: "Let players pay over time, so a $3,000 instrument can feel like a few hundred dollars a month."
+    body: "Flexible financing gives buyers the same options they get with other online retailers."
   }
 ];
 
