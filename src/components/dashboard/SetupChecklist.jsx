@@ -52,16 +52,20 @@ function ItemRow({ item }) {
       <div className="flex items-start gap-3 px-6 py-4" style={{ borderTop: "1px solid #F2EFEA" }}>
         <ItemBody item={item} />
         <div className="flex flex-col items-end gap-1 flex-shrink-0">
-          <StatusPill done={false} />
-          <div className="flex items-center gap-2">
-            <Link to="/DashboardProducts" className="text-xs font-semibold underline" style={{ color: NAVY }}>
-              Add a listing
-            </Link>
-            <span className="text-xs" style={{ color: "#C0BBB3" }}>or</span>
-            <Link to="/DashboardCustomBuilds" className="text-xs font-semibold underline" style={{ color: NAVY }}>
-              set up custom builds
-            </Link>
+          <StatusPill done={item.done} />
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {(item.links || []).map((link, i) => (
+              <span key={link.to} className="flex items-center gap-2">
+                {i > 0 && <span className="text-xs" style={{ color: "#C0BBB3" }}>or</span>}
+                <Link to={link.to} className="text-xs font-semibold underline" style={{ color: NAVY }}>
+                  {link.label}
+                </Link>
+              </span>
+            ))}
           </div>
+          {item.nudge && (
+            <p className="text-xs text-right leading-relaxed" style={{ color: "#9A9A9A" }}>{item.nudge}</p>
+          )}
         </div>
       </div>
     );
@@ -83,14 +87,14 @@ function ItemRow({ item }) {
   );
 }
 
-export default function SetupChecklist({ profile, referenceCount = 0, productCount = 0, customListingCount = 0, onUpdated }) {
+export default function SetupChecklist({ profile, referenceCount = 0, productCount = 0, specsSaved = false, onUpdated }) {
   const [legalChecked, setLegalChecked] = useState({ terms_of_use: false, builder_terms: false });
   const [submitting, setSubmitting] = useState(false);
 
   const { required, optional, requiredDone, requiredTotal, readyToSubmit } = buildChecklist(profile, {
     referenceCount,
     productCount,
-    customListingCount,
+    specsSaved,
   });
   const submitted = !!profile?.onboarding_submitted_at;
   const paymentsDone = paymentsConnected(profile);

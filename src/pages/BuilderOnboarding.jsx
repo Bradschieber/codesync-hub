@@ -17,6 +17,7 @@ import LegalLink from "../components/legal/LegalLink";
 import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "../lib/legalConfig";
 import ProductListingForm, { INITIAL_PRODUCT_FORM } from "../components/listings/ProductListingForm";
 import { buildProductPayload } from "@/lib/listingPayload";
+import CustomBuildOptionsPanel from "../components/builder/CustomBuildOptionsPanel";
 import {
   BANNER_CROP_ASPECT,
   BANNER_EXPORT_WIDTH,
@@ -80,6 +81,8 @@ const SCREENS = [
   { key: "photos",     label: "Your photos" },
   { key: "preview",    label: "Storefront preview" },
   { key: "build",      label: "Add your first build" },
+  { key: "options",    label: "Your build options" },
+  { key: "listing",    label: "Your first listing" },
   { key: "ready",      label: "Shop is set up" },
 ];
 
@@ -133,6 +136,7 @@ export default function BuilderOnboarding() {
   const [legalAcceptanceLogged, setLegalAcceptanceLogged] = useState(false);
   const [listingForm, setListingForm] = useState(INITIAL_PRODUCT_FORM);
   const [uploadingListingImage, setUploadingListingImage] = useState(false);
+  const [savingListing, setSavingListing] = useState(false);
   const [savingBuild, setSavingBuild] = useState(false);
 
 
@@ -183,10 +187,12 @@ export default function BuilderOnboarding() {
       if (profile) {
         const updated = await base44.entities.UserProfile.update(profile.id, { ...form, ...onboardingMeta });
         setProfile(updated);
+        return updated;
       } else {
         const created = await base44.entities.UserProfile.create({ ...form, ...onboardingMeta });
         setProfile(created);
         setForm(created);
+        return created;
       }
     } catch (err) {
       if (err?.status === 401 || err?.status === 403) {
@@ -246,21 +252,44 @@ export default function BuilderOnboarding() {
     navigate(createPageUrl("Dashboard"));
   }
 
+  async function createListingFromForm(profileRecord) {
+    const target = profileRecord || profile;
+    if (!(listingForm.name?.trim() && listingForm.price) || !target) return;
+    await base44.entities.Product.create(buildProductPayload(listingForm, {
+      profileId: target.id,
+      builderName: form.business_name || user?.full_name,
+    }));
+  }
+
+  // Part 2 runs custom first: description + examples, then build options, then a stock listing.
   async function handleSaveBuild() {
     setSavingBuild(true);
     try {
-      await saveProfile();
-      const hasListing = form.offers_stock_builds && listingForm.name?.trim() && listingForm.price;
-      if (hasListing && profile) {
-        await base44.entities.Product.create(buildProductPayload(listingForm, {
-          profileId: profile.id,
-          builderName: form.business_name || user?.full_name,
-        }));
+      const saved = await saveProfile();
+      if (form.offers_custom_builds) {
+        setScreen("options");
+      } else {
+        await createListingFromForm(saved);
+        setScreen("ready");
       }
-      setScreen("ready");
     } finally {
       setSavingBuild(false);
     }
+  }
+
+  async function handleSaveListing() {
+    setSavingListing(true);
+    try {
+      const saved = await saveProfile();
+      await createListingFromForm(saved);
+      setScreen("ready");
+    } finally {
+      setSavingListing(false);
+    }
+  }
+
+  function afterBuildOptions() {
+    setScreen(form.offers_stock_builds ? "listing" : "ready");
   }
 
   async function handleUploadListingImage(e) {
@@ -308,14 +337,8 @@ export default function BuilderOnboarding() {
   const buildBoth = !!(form.offers_stock_builds && form.offers_custom_builds);
   const customReady = !!(form.custom_build_description?.trim() || (form.custom_build_examples || []).length > 0);
   const listingReady = !!(listingForm.name?.trim() && listingForm.price);
-  const listingStarted = !!(listingForm.name?.trim() || listingForm.price);
-  const canSaveBuild = !saving && !savingBuild && (
-    buildBoth
-      ? (customReady || listingReady) && (!listingStarted || listingReady)
-      : form.offers_custom_builds
-        ? customReady
-        : listingReady
-  );
+  const canSaveBuild = !saving && !savingBuild && (form.offers_custom_builds ? customReady : listingReady);
+  const canSaveListing = !saving && !savingListing && listingReady;
   const saveBuildLabel = buildBoth ? "Save and continue" : form.offers_custom_builds ? "Save custom builds" : "Save listing";
   const nextLabel =
     screen === "basics" ? "Continue to your story" :
@@ -812,7 +835,7 @@ export default function BuilderOnboarding() {
                 </div>
               )}
 
-              {form.offers_stock_builds && (
+              {form.offers_stock_builds && !form.offers_custom_builds && (
                 <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
                   <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>List an instrument you have available</p>
                   <p className="text-xs leading-relaxed mb-5" style={{ color: "#7A7A7A" }}>Add one instrument that's ready to sell. Include photos, specs, and a price. You can add more anytime from your dashboard. Your listing won't be public until your storefront is approved.</p>
@@ -838,7 +861,7 @@ export default function BuilderOnboarding() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setScreen("ready")}
+                  onClick={() => setScreen(form.offers_custom_builds ? "options" : "ready")}
                   className="block mt-4 text-sm font-medium underline"
                   style={{ color: "#7A7A7A" }}
                 >
@@ -848,8 +871,65 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
+          {/* PART 2 - BUILD OPTIONS (custom builds) */}
+          {screen === "options" && (
+            <div>
+              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Choose the options you offer</h1>
+              <p className="text-base leading-relaxed mb-8" style={{ color: "#5A5A5A" }}>
+                Pick the options you actually build with: woods, hardware, pickups, finishes, and so on. When buyers request a quote, they'll only see what you've selected here, so they can't ask for something you don't offer. It's a longer list, so you can save now and finish anytime from your dashboard.
+              </p>
+              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                {profile && (
+                  <CustomBuildOptionsPanel
+                    profile={profile}
+                    onSaved={afterBuildOptions}
+                    onSkip={afterBuildOptions}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* PART 2 - STOCK LISTING (builders who offer both) */}
+          {screen === "listing" && (
+            <div>
+              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>List an instrument you have available</h1>
+              <p className="text-base leading-relaxed mb-8" style={{ color: "#5A5A5A" }}>
+                Add one instrument that's ready to sell. Include photos, specs, and a price. You can add more anytime from your dashboard. Your listing won't be public until your storefront is approved.
+              </p>
+              <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                <ProductListingForm
+                  form={listingForm}
+                  setForm={setListingForm}
+                  uploadingImage={uploadingListingImage}
+                  onUploadImage={handleUploadListingImage}
+                  onRemoveImage={removeListingImage}
+                />
+              </div>
+              <div className="mt-8">
+                <button
+                  type="button"
+                  onClick={handleSaveListing}
+                  disabled={!canSaveListing}
+                  className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
+                  style={{ backgroundColor: canSaveListing ? NAVY : "#AAAAAA", letterSpacing: "0.01em" }}
+                >
+                  {savingListing ? "Saving..." : <>Save and continue <ArrowRight className="w-4 h-4" /></>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreen("ready")}
+                  className="block mt-4 text-sm font-medium underline"
+                  style={{ color: "#7A7A7A" }}
+                >
+                  Skip for now. I'll add a listing later.
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* ── NAV BUTTONS ── */}
-          {screen !== "build" && (<>
+          {!["build", "options", "listing"].includes(screen) && (<>
           <div className="flex items-center justify-between mt-12 pt-6" style={{ borderTop: "1px solid #E8E4DC" }}>
             {screenIdx > 0 ? (
               <button

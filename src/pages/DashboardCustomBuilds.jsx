@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { ChevronLeft, Save, X, Check, Hammer, Settings, MessageSquare, FileText, AlertTriangle, Clock, CheckCircle, ChevronDown, ChevronUp } from "lucide-react";
-import BuilderSpecificationsEditor from "../components/dashboard/BuilderSpecificationsEditor";
+import { ChevronLeft, X, Check, Hammer, Settings, MessageSquare, FileText, AlertTriangle, Clock, CheckCircle, ChevronDown, ChevronUp } from "lucide-react";
+import CustomBuildOptionsPanel from "../components/builder/CustomBuildOptionsPanel";
 import DeclineRequestModal from "../components/builder/DeclineRequestModal";
 import RequestMessageModal from "../components/builder/RequestMessageModal";
 import { formatDistanceToNow } from "date-fns";
@@ -28,12 +28,10 @@ export default function DashboardCustomBuilds() {
   const [requests, setRequests] = useState([]);
   const [profile, setProfile] = useState(null);
   const [user, setUser] = useState(null);
-  const [specListing, setSpecListing] = useState(null);
-  const [specOptions, setSpecOptions] = useState({});
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [activeTab, setActiveTab] = useState("requests");
+  const [activeTab, setActiveTab] = useState(() =>
+    new URLSearchParams(window.location.search).get("tab") === "specs" ? "specs" : "requests"
+  );
   const [declineTarget, setDeclineTarget] = useState(null);
   const [messageTarget, setMessageTarget] = useState(null);
   const [expandedRequest, setExpandedRequest] = useState(null);
@@ -49,14 +47,7 @@ export default function DashboardCustomBuilds() {
       if (profiles.length > 0) {
         const p = profiles[0];
         setProfile(p);
-        const [listings, rs] = await Promise.all([
-          base44.entities.CustomBuildListing.filter({ builder_id: p.id }, "-created_date", 1),
-          base44.entities.CustomBuildRequest.filter({ builder_id: p.id }, "-created_date", 100),
-        ]);
-        if (listings.length > 0) {
-          setSpecListing(listings[0]);
-          setSpecOptions(listings[0].available_spec_options || {});
-        }
+        const rs = await base44.entities.CustomBuildRequest.filter({ builder_id: p.id }, "-created_date", 100);
         setRequests(rs);
         // Load existing draft/sent order forms for this builder
         const forms = await base44.entities.CustomBuildOrderForm.filter({ builder_id: p.id }, "-created_date", 200);
@@ -66,26 +57,6 @@ export default function DashboardCustomBuilds() {
       }
     } catch { base44.auth.redirectToLogin(); }
     setLoading(false);
-  }
-
-  async function handleSaveSpecs() {
-    setSaving(true);
-    const data = {
-      builder_id: profile.id,
-      builder_name: profile.business_name || profile.display_name,
-      available_spec_options: specOptions,
-      is_published: true,
-    };
-    let updated;
-    if (specListing) {
-      updated = await base44.entities.CustomBuildListing.update(specListing.id, data);
-    } else {
-      updated = await base44.entities.CustomBuildListing.create(data);
-    }
-    setSpecListing(updated);
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
   }
 
   function handleDeclined(requestId) {
@@ -139,23 +110,11 @@ export default function DashboardCustomBuilds() {
                   <p className="text-xs text-stone-400">Define what you offer - buyers will see only your available options when requesting a quote.</p>
                 </div>
               </div>
-              <button
-                onClick={handleSaveSpecs}
-                disabled={saving}
-                className={`flex items-center gap-2 font-medium px-5 py-2.5 rounded-xl text-sm transition-colors disabled:opacity-50 ${saved ? "bg-green-600 text-white" : "bg-wine-600 hover:bg-wine-500 text-white"}`}
-              >
-                <Save className="w-4 h-4" />
-                {saving ? "Saving..." : saved ? "Saved!" : "Update Specs"}
-              </button>
             </div>
-            <BuilderSpecificationsEditor specOptions={specOptions} onChange={setSpecOptions} />
-            <div className="mt-6">
-              <button onClick={handleSaveSpecs} disabled={saving}
-                className={`w-full flex items-center justify-center gap-2 font-semibold py-3 rounded-xl text-sm transition-colors disabled:opacity-50 ${saved ? "bg-green-600 text-white" : "bg-wine-600 hover:bg-wine-500 text-white"}`}>
-                <Save className="w-4 h-4" />
-                {saving ? "Saving..." : saved ? "Saved!" : "Update Specs"}
-              </button>
-            </div>
+            <CustomBuildOptionsPanel
+              profile={profile}
+              onProfileUpdated={(updated) => setProfile(updated)}
+            />
           </div>
         )}
 

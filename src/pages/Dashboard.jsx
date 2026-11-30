@@ -6,6 +6,7 @@ import { Package, Hammer, MessageSquare, User, Star, ShoppingBag, Plus, ArrowRig
 import StripePayoutStatus from "../components/dashboard/StripePayoutStatus";
 import SetupChecklist from "../components/dashboard/SetupChecklist";
 import { checklistVisible } from "@/lib/checklist";
+import { hasSpecOptions } from "@/lib/customBuildSpecs";
 
 const NAVY = "#1B2B4B";
 
@@ -150,7 +151,7 @@ export default function Dashboard() {
             profile={profile}
             referenceCount={referenceCount}
             productCount={products.length}
-            customListingCount={customListings.length}
+            specsSaved={customListings.some(hasSpecOptions)}
             onUpdated={(updated) => setProfile(p => ({ ...p, ...updated }))}
           />
         )}

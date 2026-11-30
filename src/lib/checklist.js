@@ -3,8 +3,9 @@
  *
  * Everything the builder didn't finish in Part 1 / Part 2 of onboarding lives
  * here as a checklist item on the dashboard. Status is derived from the profile
- * itself (plus listing and reference counts), so there is a single source of
- * truth shared by the dashboard card, the item pages, and the admin view.
+ * itself (plus listing / reference counts and saved custom build options), so
+ * there is a single source of truth shared by the dashboard card, the item pages,
+ * and the admin view.
  */
 
 export const REVIEW_TIMEFRAME = "1-2 business days";
@@ -55,6 +56,14 @@ export function hasListing(profile, productCount = 0, customListingCount = 0) {
   return productCount > 0 || customListingCount > 0 || filled(profile?.custom_build_description);
 }
 
+/** Which selling modes the builder selected. Legacy records default to stock only. */
+export function sellingModes(profile) {
+  const stock = profile?.offers_stock_builds === true;
+  const custom = profile?.offers_custom_builds === true;
+  if (!stock && !custom) return { stock: true, custom: false };
+  return { stock, custom };
+}
+
 /** The dashboard card shows until the storefront is approved AND payments are connected. */
 export function checklistVisible(profile) {
   return !(profile?.is_approved && paymentsConnected(profile));
@@ -65,7 +74,51 @@ export function paymentsItemVisible(profile) {
   return !!profile?.onboarding_submitted_at || !!profile?.is_approved;
 }
 
-export function buildChecklist(profile, { referenceCount = 0, productCount = 0, customListingCount = 0 } = {}) {
+const LISTING_LINK = { label: "Add a listing", to: "/DashboardProducts" };
+const OPTIONS_LINK = { label: "Set my options", to: "/DashboardCustomBuilds?tab=specs" };
+
+/** The required "build" item, worded for the builder's selling modes. */
+function buildItem(profile, { productCount, specsSaved }) {
+  const { stock, custom } = sellingModes(profile);
+  const listingDone = productCount > 0;
+
+  if (stock && custom) {
+    return {
+      key: "build",
+      title: "Add a listing or set your custom build options",
+      desc: "At least one is needed to go live.",
+      done: listingDone || specsSaved,
+      links: [LISTING_LINK, OPTIONS_LINK],
+      nudge: listingDone && !specsSaved
+        ? "You also offer custom builds. Set those up anytime."
+        : specsSaved && !listingDone
+          ? "You also offer stock builds. Add a listing anytime."
+          : null,
+    };
+  }
+
+  if (custom) {
+    return {
+      key: "build",
+      title: "Set your custom build options",
+      desc: "Choose what you offer so buyers can request quotes.",
+      time: "About 10 minutes",
+      done: specsSaved,
+      links: [OPTIONS_LINK],
+    };
+  }
+
+  return {
+    key: "build",
+    title: "Add your first listing",
+    desc: "Buyers need at least one instrument to explore.",
+    time: "About 10 minutes",
+    done: listingDone,
+    links: [LISTING_LINK],
+  };
+}
+
+export function buildChecklist(profile, { referenceCount = 0, productCount = 0, specsSaved = false } = {}) {
   const required = [
     {
       key: "policies",
@@ -95,6 +148,7 @@ export function buildChecklist(profile, { referenceCount = 0, productCount = 0, 
       time: "About 1 minute",
       done: notificationsDone(profile),
     },
+    buildItem(profile, { productCount, specsSaved }),
   ];
 
   const optional = [
@@ -105,16 +159,6 @@ export function buildChecklist(profile, { referenceCount = 0, productCount = 0, 
       time: "About 5 minutes",
       done: photosDone(profile),
     },
-    ...(hasListing(profile, productCount, customListingCount)
-      ? []
-      : [
-          {
-            key: "build",
-            title: "Add a build",
-            desc: "Storefronts with at least one build get far more attention.",
-            done: false,
-          },
-        ]),
     {
       key: "presence",
       title: "Online presence",
