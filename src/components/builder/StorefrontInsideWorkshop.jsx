@@ -1,9 +1,12 @@
-export default function StorefrontInsideWorkshop({ builder }) {
+import StorefrontReminder from "./StorefrontReminder";
+
+export default function StorefrontInsideWorkshop({ builder, isOwner = false }) {
   const story = builder.brand_story || builder.bio;
   const media = (builder.media_urls || []).slice(0, 6);
   const hasVideo = !!builder.introduction_video_url;
+  const showMediaColumn = media.length > 0 || hasVideo || isOwner;
 
-  if (!story && media.length === 0) return null;
+  if (!story && !showMediaColumn) return null;
 
   function getVideoEmbedUrl(url) {
     if (!url) return null;
@@ -25,7 +28,7 @@ export default function StorefrontInsideWorkshop({ builder }) {
       </div>
 
       <div className="p-6">
-        <div className={`grid gap-8 ${story && media.length > 0 ? "lg:grid-cols-2" : "grid-cols-1"}`}>
+        <div className={`grid gap-8 ${story && showMediaColumn ? "lg:grid-cols-2" : "grid-cols-1"}`}>
 
           {/* Left - Story */}
           {story && (
@@ -35,7 +38,7 @@ export default function StorefrontInsideWorkshop({ builder }) {
           )}
 
           {/* Right - Media grid + optional video */}
-          {(media.length > 0 || hasVideo) && (
+          {showMediaColumn && (
             <div className="space-y-3">
               {media.length > 0 && (
                 <div className={`grid gap-2 ${media.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
@@ -61,6 +64,14 @@ export default function StorefrontInsideWorkshop({ builder }) {
                     );
                   })}
                 </div>
+              )}
+
+              {media.length === 0 && isOwner && (
+                <StorefrontReminder
+                  message="Workshop photos build buyer trust."
+                  linkLabel="Add photos"
+                  to="/DashboardProfile?section=photos"
+                />
               )}
 
               {hasVideo && (

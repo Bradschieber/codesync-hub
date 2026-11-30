@@ -8,10 +8,21 @@
 import { INSTRUMENT_CATEGORIES, ELECTRIC_WOOD, ACOUSTIC_TOP, ACOUSTIC_SIDES_BACK, FRETBOARD_MATERIAL } from "@/lib/specOptions";
 
 // Same lists the Add Listing form uses, so a builder's offered options and their
-// listings can't drift apart. Top/back cover both electric and acoustic woods.
-const union = (...lists) => [...new Set(lists.flat())];
-const TOP_WOOD_OPTIONS = union(ELECTRIC_WOOD, ACOUSTIC_TOP);
-const BACK_WOOD_OPTIONS = union(ELECTRIC_WOOD, ACOUSTIC_SIDES_BACK);
+// listings can't drift apart. Top/back cover both electric and acoustic woods,
+// shown as two A-Z groups. A wood that appears in both lists (Koa, Mahogany...)
+// is shown once, in the first group, so it can't be selected twice.
+const sortAZ = (list) => [...list].sort((a, b) => a.localeCompare(b));
+
+function groupedOptions(electricLabel, electric, acousticLabel, acoustic) {
+  const seen = new Set(electric);
+  return [
+    { label: electricLabel, options: sortAZ(electric) },
+    { label: acousticLabel, options: sortAZ(acoustic.filter(o => !seen.has(o))) },
+  ];
+}
+
+const TOP_WOOD_GROUPS = groupedOptions("Electric", ELECTRIC_WOOD, "Acoustic tops", ACOUSTIC_TOP);
+const BACK_WOOD_GROUPS = groupedOptions("Electric", ELECTRIC_WOOD, "Acoustic back and sides", ACOUSTIC_SIDES_BACK);
 
 const SPEC_DEFINITIONS = [
   {
@@ -42,13 +53,13 @@ const SPEC_DEFINITIONS = [
     key: "topWood",
     label: "Top / Body Wood",
     type: "multiselect",
-    options: TOP_WOOD_OPTIONS,
+    groups: TOP_WOOD_GROUPS,
   },
   {
     key: "backWood",
     label: "Back Wood",
     type: "multiselect",
-    options: BACK_WOOD_OPTIONS,
+    groups: BACK_WOOD_GROUPS,
   },
   {
     key: "middleWood",
@@ -162,20 +173,29 @@ function MultiSelectSpec({ definition, value, onChange }) {
   return (
     <div className="bg-white border border-stone-200 rounded-xl p-4">
       <p className="text-xs font-semibold text-stone-700 mb-2">{definition.label}</p>
-      <div className="flex flex-wrap gap-2 mb-3">
-        {definition.options.map(opt => (
-          <button
-            key={opt}
-            type="button"
-            onClick={() => toggleOption(opt)}
-            className={`px-3 py-1 text-xs rounded-full border transition-colors ${
-              selected.includes(opt)
-                ? "bg-wine-500 border-wine-500 text-white"
-                : "bg-white border-stone-300 text-stone-600 hover:border-wine-400"
-            }`}
-          >
-            {opt}
-          </button>
+      <div className="space-y-3 mb-3">
+        {(definition.groups || [{ options: definition.options }]).map((group, gi) => (
+          <div key={group.label || gi}>
+            {group.label && (
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400 mb-1.5">{group.label}</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {group.options.map(opt => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => toggleOption(opt)}
+                  className={`px-3 py-1 text-xs rounded-full border transition-colors ${
+                    selected.includes(opt)
+                      ? "bg-wine-500 border-wine-500 text-white"
+                      : "bg-white border-stone-300 text-stone-600 hover:border-wine-400"
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
       <input

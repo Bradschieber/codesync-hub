@@ -12,6 +12,7 @@ import StorefrontHeader from "../components/builder/StorefrontHeader";
 import StorefrontPolicies from "../components/builder/StorefrontPolicies";
 import StorefrontInsideWorkshop from "../components/builder/StorefrontInsideWorkshop";
 import StorefrontOnTheBench from "../components/builder/StorefrontOnTheBench";
+import StorefrontReminder from "../components/builder/StorefrontReminder";
 
 export default function BuilderProfile() {
   const [builder, setBuilder] = useState(null);
@@ -21,6 +22,7 @@ export default function BuilderProfile() {
   const [references, setReferences] = useState([]);
   const [user, setUser] = useState(null);
   const [saved, setSaved] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
@@ -45,11 +47,12 @@ export default function BuilderProfile() {
       base44.entities.Order.filter({ builder_id: builderId, status: "delivered" }),
     ]);
     // Builders can preview their own unapproved storefront; admins can preview any; public visitors only see approved ones
-    const isOwner = u && bldrs.length > 0 && bldrs[0].user_id === u.id;
+    const ownerView = !!(u && bldrs.length > 0 && bldrs[0].user_id === u.id);
+    setIsOwner(ownerView);
     const isHidden = bldrs[0]?.storefront_hidden === true;
-    if (bldrs.length > 0 && (bldrs[0].is_approved || isAdmin || isOwner)) {
+    if (bldrs.length > 0 && (bldrs[0].is_approved || isAdmin || ownerView)) {
       // Hidden storefronts are offline to the public; admins and the builder can still preview
-      if (isHidden && !isAdmin && !isOwner) {
+      if (isHidden && !isAdmin && !ownerView) {
         setUnavailable(true);
       } else {
         setBuilder(bldrs[0]);
@@ -132,10 +135,12 @@ export default function BuilderProfile() {
           onToggleSave={toggleSave}
           onContact={() => setShowContactForm(true)}
           onRequestQuote={() => setShowQuoteModal(true)}
+          isOwner={isOwner}
+          hasProducts={products.length > 0}
         />
 
         {/* 2. Inside the Workshop */}
-        <StorefrontInsideWorkshop builder={builder} />
+        <StorefrontInsideWorkshop builder={builder} isOwner={isOwner} />
 
         {/* 3. On The Bench */}
         <StorefrontOnTheBench builderId={builder.id} />
@@ -176,7 +181,17 @@ export default function BuilderProfile() {
           </div>
         )}
 
-        {/* 5. Instruments Currently Available */}
+        {/* 5. Instruments Currently Available - the builder sees a placeholder until they list one */}
+        {products.length === 0 && isOwner && builder.offers_stock_builds && (
+          <div id="instruments-section" className="mb-6">
+            <h2 className="text-base font-bold text-stone-800 mb-4">Instruments Currently Available</h2>
+            <StorefrontReminder
+              message="Your stock listings will appear here."
+              linkLabel="Add a listing"
+              to="/DashboardProducts"
+            />
+          </div>
+        )}
         {products.length > 0 && (
           <div id="instruments-section" className="mb-6">
             <div className="flex items-center justify-between mb-4">
@@ -264,6 +279,15 @@ export default function BuilderProfile() {
               Request Custom Build
             </button>
             <p className="text-xs text-stone-400 mt-2">Share your specs and discuss details with the builder through Stringed Collective.</p>
+            {isOwner && (builder.custom_build_examples || []).length === 0 && (
+              <div className="mt-4">
+                <StorefrontReminder
+                  message="Show buyers past custom work."
+                  linkLabel="Add examples"
+                  to="/DashboardProfile?section=business"
+                />
+              </div>
+            )}
           </div>
         )}
 

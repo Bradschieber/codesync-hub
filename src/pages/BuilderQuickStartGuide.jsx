@@ -42,6 +42,29 @@ function UL({ children }) {
   );
 }
 
+function OL({ children }) {
+  return (
+    <ol
+      className="list-decimal list-outside ml-5 space-y-2 text-sm leading-relaxed my-3"
+      style={{ color: "#4A4A4A" }}
+    >
+      {children}
+    </ol>
+  );
+}
+
+function Lead({ children }) {
+  return <span className="font-semibold" style={{ color: NAVY }}>{children}</span>;
+}
+
+function GuideLink({ to, children }) {
+  return (
+    <Link to={to} className="underline font-medium" style={{ color: NAVY }}>
+      {children}
+    </Link>
+  );
+}
+
 export default function BuilderQuickStartGuide() {
   return (
     <div className="min-h-screen" style={{ backgroundColor: "#FAF9F7" }}>
@@ -62,7 +85,7 @@ export default function BuilderQuickStartGuide() {
             Builder Quick Start Guide
           </h1>
           <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>
-            Everything you need to set up your storefront on Stringed Collective - step by step, with no pressure.
+            Everything you need to set up your storefront on Stringed Collective, step by step, with no pressure.
           </p>
         </div>
       </div>
@@ -71,194 +94,234 @@ export default function BuilderQuickStartGuide() {
       <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="border-t pt-10" style={{ borderColor: "#E8E5E0" }}>
           <P>
-            You're one of the first builders we've invited to Stringed Collective, and we want your first experience
-            setting up shop to be genuinely easy. This guide walks through what to expect at each step and how to reach
-            us directly if anything trips you up.
+            You're one of the first builders we've invited to Stringed Collective, and we want setting up shop to be
+            easy. This guide walks through what to expect and how to reach us if anything trips you up. There's no such
+            thing as a dumb question here. We'd much rather you ask than get stuck.
           </P>
           <P>
-            There's no such thing as a dumb question here - you're helping us figure out the early days of this together,
-            and we'd rather you ask than get stuck.
-          </P>
-          <P>
-            <span className="font-semibold" style={{ color: NAVY }}>A quick note on timing:</span> right now we're
-            focused on testing this process out and working out any rough edges - we won't be formally launching with
-            marketing and promotion for about a month. So there's no rush and no pressure to get everything perfect on
-            the first try. Nothing goes live on the public site until we've reviewed and approved it, so feel free to
-            explore, try things out, and see what works for your shop. Everything here is easy to change later.
+            <Lead>A quick note on timing:</Lead> We're still in our early-builder phase, testing the process and
+            smoothing out rough edges before we launch marketing and promotion. There's no rush to get everything
+            perfect. Nothing goes live on the public site until we've reviewed and approved it, and everything is easy
+            to change later.
           </P>
 
-          {/* Before You Start */}
-          <SectionHeading>Before You Start: A Few Things to Know</SectionHeading>
+          <SectionHeading>How setup works</SectionHeading>
+          <P>Setup has two short parts, then a checklist.</P>
+          <OL>
+            <li>
+              <Lead>Part 1: Set up your shop (about 10 minutes).</Lead> Your shop name, your story, and a few photos. At
+              the end, you'll see a preview of your storefront.
+            </li>
+            <li>
+              <Lead>Part 2: Add your first build (about 10 minutes).</Lead> List an instrument you have for sale, or set
+              up the custom builds you offer.
+            </li>
+            <li>
+              <Lead>Finish to go live.</Lead> A short checklist on your dashboard: shop policies, business and shipping
+              details, references, and notification preferences. Do them in any order, whenever it suits you.
+            </li>
+            <li>
+              <Lead>Submit for review.</Lead> We review every storefront and get back to you within 1 to 2 business days.
+            </li>
+            <li>
+              <Lead>Connect payments.</Lead> Connect your Stripe account so you can get paid. You'll need this before you
+              can accept orders or quote requests.
+            </li>
+          </OL>
           <P>
-            None of this is required before you begin - you can start setup anytime and fill things in as you go. This
-            is just a heads-up on what's ahead, not a checklist you need to finish first.
+            Your progress saves as you go. You can stop at any point and pick up where you left off from your dashboard.
           </P>
 
-          <SubHeading>Photos</SubHeading>
+          <SectionHeading>What to have handy</SectionHeading>
+          <P>None of this is required before you start. It just makes things quicker.</P>
           <UL>
             <li>
-              A <span className="font-medium" style={{ color: NAVY }}>Builder Card Photo</span> - This photo will be the
-              image used to introduce your storefront on our "Builders" page. It will also show up when your storefront is
-              included in search results. You want it to be a polished representation of your brand - it could be a photo
-              of you or your workshop. You want this to be a quality, well-lit shot of you at the bench or your space.
-              This image beats a logo or empty background.
+              <Lead>1 to 3 photos of your work.</Lead> A finished instrument, a build in progress, or your bench. Phone
+              photos are fine.
             </li>
-            <li>A logo, if you have one (optional).</li>
-            <li>A banner image for the top of your storefront page (optional).</li>
-            <li>At least one clear photo per instrument you plan to list.</li>
+            <li>
+              <Lead>A few sentences about you.</Lead> How you got started, what you build, and what makes your work
+              yours.
+            </li>
+            <li>
+              <Lead>If you sell stock builds:</Lead> one instrument that's ready to sell, with photos, a price, and its
+              specs.
+            </li>
+            <li>
+              <Lead>If you take custom builds:</Lead> what you build to order, a typical lead time, a rough starting
+              price, and the options you offer (woods, hardware, finishes, and so on).
+            </li>
+            <li>
+              <Lead>For the checklist:</Lead> your ship-from address, one or two people who can vouch for your work, and
+              the bank details Stripe asks for.
+            </li>
           </UL>
+
+          <SectionHeading>Part 1: Set up your shop</SectionHeading>
+
+          <SubHeading>The basics.</SubHeading>
           <P>
-            If none of the specs below mean much to you, that's completely fine - any decent photo works, and our system
-            automatically cleans up and standardizes backgrounds for you. But if you're using a tool to prep your
-            images, these will help you get it right the first time:
+            Your shop name, location, the instruments you build, and how you sell: stock builds (finished instruments
+            with a set price), custom builds (built to order after a buyer requests a quote), or both. Your answer here
+            decides what you'll set up in Part 2.
           </P>
+
+          <SubHeading>Your story.</SubHeading>
+          <P>
+            A few honest sentences is plenty. If you're stuck, tap the prompt boxes for questions to get you started.
+            You'll also add a short intro, one or two sentences that sum up your shop. There's a button to use the first
+            sentence of your story if you like.
+          </P>
+
+          <SubHeading>Your photos.</SubHeading>
+          <P>Upload 1 to 3 photos, then choose and crop one for each of two places:</P>
           <UL>
             <li>
-              <span className="font-medium" style={{ color: NAVY }}>Builder Card Photo</span> - crops to a 4:3 ratio;
-              aim for at least 1200×900px
+              <Lead>Your builder card:</Lead> how you appear on our Meet Our Builders page and in search results.
             </li>
             <li>
-              <span className="font-medium" style={{ color: NAVY }}>Banner</span> - works best as a wide, landscape
-              image, around 1600×400px (roughly 4:1); there's no crop tool for this one, so keep text or logos away from
-              the edges
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Logo</span> - square or wide works best; at least
-              500px on the short side, and a transparent PNG will blend into the header more cleanly than a white
-              background
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Instrument photos</span> - these are separate from
-              the photos you'll provide for actual product listings. Good lighting and a plain background is always a
-              good plan.
+              <Lead>Your storefront banner:</Lead> the wide image across the top of your storefront.
             </li>
           </UL>
           <P>
-            Need some help with these images? That's completely fine - tools like{" "}
-            <a href="https://canva.com" target="_blank" rel="noopener noreferrer" className="underline font-medium" style={{ color: NAVY }}>
+            Drag to reposition and use the slider (or pinch on your phone) to zoom. The live previews show exactly how
+            each will look. Don't have the right photo yet? Skip it. Pick a color theme instead, and your banner and card
+            will use that color until you add a photo.
+          </P>
+
+          <SubHeading>Your storefront preview.</SubHeading>
+          <P>
+            At the end of Part 1, you'll see a preview of your storefront. It isn't public yet. From here you can
+            continue to Part 2 or finish later.
+          </P>
+
+          <SectionHeading>Part 2: Add your first build</SectionHeading>
+          <P>What you see here depends on how you sell.</P>
+          <UL>
+            <li>
+              <Lead>Stock builds:</Lead> list one instrument that's ready to sell, with photos, specs, and a price. You
+              can add more anytime from your dashboard.
+            </li>
+            <li>
+              <Lead>Custom builds:</Lead> describe what you build to order, add photos of past custom work if you have
+              them, then choose the options you offer. When buyers request a quote, they only see the options you've
+              selected, so they can't ask for something you don't build. It's a long list, so you can save and finish it
+              later from your dashboard (Custom Builds →{" "}
+              <GuideLink to={createPageUrl("DashboardCustomBuilds")}>My Specifications</GuideLink>).
+            </li>
+            <li>
+              <Lead>Both:</Lead> set up your custom builds first, then add a stock listing if you'd like. Either one is
+              enough to go live.
+            </li>
+          </UL>
+          <P>
+            You can skip Part 2 and{" "}
+            <GuideLink to={createPageUrl("BuilderOnboarding")}>come back to it</GuideLink>. But you'll need at least one
+            build before you can submit for review: a stock listing, or your custom build options saved.
+          </P>
+
+          <SectionHeading>Finish to go live</SectionHeading>
+          <P>
+            <GuideLink to={createPageUrl("Dashboard")}>Your dashboard</GuideLink> shows a checklist of what's left. Each
+            item tells you roughly how long it takes.
+          </P>
+
+          <SubHeading>Required before you submit for review:</SubHeading>
+          <UL>
+            <li>
+              <Lead>Shop policies.</Lead> Returns, warranty, and shipping. Mostly picking from a list, with room to add
+              details.
+            </li>
+            <li>
+              <Lead>Business and shipping details.</Lead> Years building, instruments per year, typical build time, and
+              your ship-from address.
+            </li>
+            <li>
+              <Lead>References.</Lead> People who can vouch for your work. Verified references earn you a "Verified
+              Builder" badge.
+            </li>
+            <li>
+              <Lead>Notification preferences.</Lead> How you want to hear about messages, quote requests, and orders:
+              email, text, or both.
+            </li>
+            <li>
+              <Lead>Your first build.</Lead> A stock listing, or your custom build options. See Part 2.
+            </li>
+          </UL>
+
+          <SubHeading>Optional, but worth it:</SubHeading>
+          <UL>
+            <li>
+              <Lead>More photos.</Lead> Your logo and a fuller workshop gallery. Storefronts with more photos earn more
+              trust.
+            </li>
+            <li>
+              <Lead>Online presence.</Lead> Your website and social links.
+            </li>
+          </UL>
+          <P>When you view your own storefront, you'll see reminders for anything not set up yet. Only you can see these.</P>
+
+          <SectionHeading>Submit for review</SectionHeading>
+          <P>
+            Once the required items are done, accept the Terms of Use and Builder Terms and submit. We personally review
+            every storefront before it goes live, mostly to make sure everything displays properly. We'll be in touch
+            within 1 to 2 business days, and you can keep editing while you wait.
+          </P>
+
+          <SectionHeading>Connect payments</SectionHeading>
+          <P>
+            Connect your Stripe account so we can pay you for sales. It takes about 10 minutes and asks for basic
+            business and bank details. You can do it before or after approval, but you won't be able to accept orders or
+            quote requests until it's done.
+          </P>
+
+          <SectionHeading>Photo tips</SectionHeading>
+          <UL>
+            <li>
+              <Lead>Builder card and banner:</Lead> crop these right in setup, so you don't need to resize anything
+              beforehand. A well-lit shot of an instrument, your bench, or you at work beats a logo or a plain
+              background.
+            </li>
+            <li>
+              <Lead>Logo:</Lead> square or wide works best, at least 500px on the short side. A transparent PNG blends
+              into the header more cleanly than one with a white background.
+            </li>
+            <li>
+              <Lead>Listing photos:</Lead> your first photo should be a straight-on shot of the full instrument,
+              headstock to body, on a simple background. We automatically clean up and standardize the background for
+              catalog and search, and your instrument itself is never altered. Your other photos can show details, your
+              shop, and your own style.
+            </li>
+          </UL>
+          <P>
+            Need a hand with images or writing?{" "}
+            <a
+              href="https://canva.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-medium"
+              style={{ color: NAVY }}
+            >
               Canva
             </a>{" "}
-            (free) make it easy to crop, resize, and clean up photos without any experience. For writing help - your
-            bio, policies, anything text-heavy - Claude, ChatGPT, and Google Gemini work well when you need a little
-            help. And if you get stuck on any of it, just reach out. We're happy to help.
+            (free) makes cropping and resizing easy. Claude, ChatGPT, and Google Gemini can help with your story or
+            policies. And you can always just ask us.
           </P>
 
-          <SubHeading>Your Story</SubHeading>
+          <SectionHeading>How you can help us</SectionHeading>
           <P>
-            A few sentences about your background and what makes your builds distinctive. This doesn't need to be super
-            polished - buyers respond to authenticity. It's your passion for building that needs to shine.
-          </P>
-
-          <SubHeading>Your Shop Policies</SubHeading>
-          <UL>
-            <li>Your return/warranty policy.</li>
-            <li>Your shipping approach (flat rate, or calculated per order).</li>
-            <li>If you take custom orders: your typical build timeline and deposit percentage.</li>
-          </UL>
-
-          <SubHeading>Payment Setup</SubHeading>
-          <P>
-            You'll connect a Stripe account so we can pay you for sales. This takes about 5-10 minutes and asks for
-            basic business/bank details. You can finish this later if you want to get your storefront live first - but
-            you won't be able to receive a real payout until it's done, so we recommend knocking it out early.
-          </P>
-
-          {/* Walking Through Setup */}
-          <SectionHeading>Walking Through Setup</SectionHeading>
-          <P>
-            Setup is 8 short steps. Only a few are required - the rest you can skip and come back to.
-          </P>
-          <ol
-            className="list-decimal list-outside ml-5 space-y-3 text-sm leading-relaxed my-4"
-            style={{ color: "#4A4A4A" }}
-          >
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Foundation</span> - your shop name, location, and
-              basic legal agreements. <span className="italic">Required.</span>
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Your Story</span> - tell buyers about yourself and
-              your craft.
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Show Your Craft</span> - upload your Builder Card
-              Photo and any workshop photos or video. Optional, but strongly recommended - this is your storefront's
-              first impression.
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Your Business</span> - years of experience,
-              categories you build in. Optional.
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Shop Policies</span> - your returns, warranty, and
-              shipping approach, plus a confirmation checkbox. <span className="italic">Required.</span>
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>References</span> - if you have past customers
-              willing to vouch for you, add them here. Optional, and verified references earn you a "Verified Builder"
-              badge.
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Payments</span> - connect Stripe (see above). Not
-              required to finish setup, but required before you can get paid.
-            </li>
-            <li>
-              <span className="font-medium" style={{ color: NAVY }}>Next Steps</span> - a checklist showing what's done
-              and what's left before you can submit your storefront for review.
-            </li>
-          </ol>
-
-          {/* Your First Listing */}
-          <SectionHeading>Your First Listing</SectionHeading>
-          <P>
-            Before your storefront can go live, you'll need at least one complete listing - either a ready-made
-            instrument or just check the box that you offer custom builds - both count. If you are adding a stock build,
-            it needs a name, price, at least one photo, and whatever specs (wood, scale length, electronics, etc.) help
-            buyers understand what makes your build worth a closer look. Once that's in place, you can submit your
-            storefront for review.
+            You're one of our very first builders, so your experience matters more than you might think. As you set up
+            your shop, keep an eye out for anything confusing, missing, or just off, and jot it down. A Google Doc, a
+            text, or an email all work. Send it whenever you have a few minutes.
           </P>
           <P>
-            <span className="font-semibold" style={{ color: NAVY }}>A note on this one:</span> this is one of the areas
-            where we need your input in order to get this right. We know the product specs section needs some work to
-            make it the best possible experience for buyers. We've taken a first pass at which specs matter most for
-            showcasing the build, but we really want your input. If a field feels like it's missing something important,
-            asking for the wrong thing, or just doesn't make sense for how you build - tell us. This is the section most
-            likely to change as we learn from real builders, and your feedback here matters more than almost anything
-            else in this guide.
-          </P>
-
-          {/* Getting Approved */}
-          <SectionHeading>Getting Approved</SectionHeading>
-          <P>
-            We will personally review every new storefront before it goes live on the public site - checking your
-            profile, photos, and listing to make sure everything looks right. This isn't a gatekeeping step; it's just a
-            quick sanity check to make sure everything displays properly before it's public. Most storefronts sail through
-            with no issues. We'll be in touch as soon as it's approved.
+            We especially want feedback on the instrument specs, both on listings and in your custom build options. If a
+            field is missing something important, asks for the wrong thing, or doesn't fit how you build, tell us.
+            That's the area most likely to change as we learn from real builders.
           </P>
           <P>
-            <span className="font-semibold" style={{ color: NAVY }}>Just a heads up,</span> even after we review and
-            approve your storefront, we don't plan to promote the site until we have enough builders and products to make
-            it interesting.
-          </P>
-
-          {/* How You Can Help Us */}
-          <SectionHeading>How You Can Help Us</SectionHeading>
-          <P>
-            You're one of our very first builders, and that means your experience matters more than you might think. As
-            you go through setup and list your first instruments, keep an eye out for anything that's confusing,
-            missing, or just feels off - and jot it down as you go.
-          </P>
-          <P>
-            A running note in a Google Doc, a text, an email, whatever's easiest - share it with us whenever you have a
-            few minutes, even if it's just a quick list. We'd genuinely rather hear about the rough edges now, while
-            it's just a handful of us figuring this out together, than after we've opened the doors more widely.
-          </P>
-          <P>
-            Have a question this guide didn't cover - payments, shipping, custom builds, and the like? Check the{" "}
-            <Link to={createPageUrl("BuilderFAQ")} className="underline font-medium" style={{ color: NAVY }}>
-              Builder FAQ
-            </Link>{" "}
-            for quick answers.
+            Have a question this guide didn't cover? Check the{" "}
+            <GuideLink to={createPageUrl("BuilderFAQ")}>Builder FAQ</GuideLink> for quick answers.
           </P>
 
           {/* Need Help */}

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { MapPin, Facebook, Instagram, Star, Award, Heart, HeartOff, MessageSquare, Hammer, Clock, DollarSign, Guitar, Package, Check } from "lucide-react";
 import { normalizeSocialUrl } from "@/lib/socialLinks";
 import { getCardFallbackColor } from "@/lib/storefrontSchemes";
@@ -48,10 +49,12 @@ const LAYOUT_CONFIG = {
   },
 };
 
-export default function StorefrontHeader({ builder, avgRating, reviewCount, orderCount = 0, saved, onToggleSave, onContact, onRequestQuote }) {
+export default function StorefrontHeader({ builder, avgRating, reviewCount, orderCount = 0, saved, onToggleSave, onContact, onRequestQuote, isOwner = false, hasProducts = false }) {
   const scheme = getScheme(builder.storefront_color_scheme);
   const layout = LAYOUT_CONFIG[builder.storefront_layout] || LAYOUT_CONFIG["classic"];
   const name = builder.business_name || builder.display_name || "Builder";
+  // The round logo badge: the builder's uploaded logo (older records may hold it in avatar_url)
+  const logoUrl = builder.logo_url || builder.avatar_url;
 
   // Over a flat theme color the small chips need to follow the theme's text color
   // (white chips vanish on Warm Ivory); over a photo they stay white.
@@ -123,12 +126,6 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
             {saved ? <HeartOff className="w-4 h-4" /> : <Heart className="w-4 h-4" />}
             <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
           </button>
-          <button
-            onClick={onContact}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm font-semibold transition-colors backdrop-blur-sm bg-black/30 border border-white/30 hover:bg-black/50"
-          >
-            <MessageSquare className="w-4 h-4" /> <span className="hidden sm:inline">Message {name}</span><span className="sm:hidden">Message</span>
-          </button>
         </div>
 
         {/* Hero text */}
@@ -174,7 +171,7 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
                 Request Custom Build
               </button>
             )}
-            {!builder.offers_custom_builds && (
+            {!builder.offers_custom_builds && hasProducts && (
               <button
                 onClick={() => scrollToSection("instruments-section")}
                 className="px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-colors"
@@ -186,7 +183,7 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
                 View Available Instruments
               </button>
             )}
-            {builder.offers_custom_builds && builder.offers_stock_builds && (
+            {builder.offers_custom_builds && builder.offers_stock_builds && hasProducts && (
               <button
                 onClick={() => scrollToSection("instruments-section")}
                 className="px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-colors backdrop-blur-sm bg-white/20 border border-white/30 hover:bg-white/30"
@@ -205,14 +202,31 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
           </div>
         </div>
 
-        {/* Avatar */}
-        <div className={`absolute ${layout.avatarOffset} left-6 z-20`}>
-          {builder.avatar_url ? (
-            <img src={builder.avatar_url} className="rounded-full object-cover border-4 border-white shadow-md" style={{ width: 72, height: 72 }} />
-          ) : (
-            <div className="rounded-full border-4 border-white shadow-md flex items-center justify-center bg-stone-200" style={{ width: 72, height: 72 }}>
-              <span className="text-stone-600 font-bold text-2xl">{name[0]}</span>
-            </div>
+        {/* Avatar - hidden for buyers without a logo; the builder sees a placeholder linking to the upload */}
+        <div className={`absolute ${layout.avatarOffset} left-6 z-20 flex items-end gap-2`}>
+          {logoUrl ? (
+            <img src={logoUrl} alt="Logo" className="rounded-full object-contain bg-white border-4 border-white shadow-md" style={{ width: 72, height: 72 }} />
+          ) : isOwner ? (
+            <Link
+              to="/DashboardProfile?section=storefront"
+              title="Add your logo"
+              className="rounded-full border-2 border-dashed shadow-md flex items-center justify-center text-center px-1.5"
+              style={{
+                width: 72,
+                height: 72,
+                backgroundColor: getCardFallbackColor(builder.storefront_color_scheme),
+                borderColor: "#9B1B30",
+              }}
+            >
+              <span className="text-[10px] font-semibold leading-tight" style={{ color: scheme.textColor }}>
+                Add your logo
+              </span>
+            </Link>
+          ) : null}
+          {isOwner && !logoUrl && (
+            <span className="text-[10px] font-semibold mb-0.5" style={{ color: "#9B1B30" }}>
+              Only you can see this
+            </span>
           )}
         </div>
       </div>

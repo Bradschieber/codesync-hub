@@ -68,7 +68,9 @@ export default function DashboardProfile() {
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [listingCount, setListingCount] = useState(0);
-  const [openSection, setOpenSection] = useState("basics");
+  const [openSection, setOpenSection] = useState(
+    () => new URLSearchParams(window.location.search).get("section") || "basics"
+  );
 
   const sectionRefs = {
     basics: useRef(null),
