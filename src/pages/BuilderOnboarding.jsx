@@ -18,6 +18,7 @@ import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "../lib/legalConf
 import ProductListingForm, { INITIAL_PRODUCT_FORM } from "../components/listings/ProductListingForm";
 import { buildProductPayload } from "@/lib/listingPayload";
 import CustomBuildOptionsPanel from "../components/builder/CustomBuildOptionsPanel";
+import { INSTRUMENT_CATEGORIES } from "@/lib/specOptions";
 import {
   BANNER_CROP_ASPECT,
   BANNER_EXPORT_WIDTH,
@@ -51,15 +52,6 @@ function Input({ field, value, onChange, placeholder, type = "text" }) {
       className="w-full border px-3 py-2.5 text-sm focus:outline-none"
       style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }}
     />
-  );
-}
-
-// Warm editorial guidance card
-function GuidanceCard({ children }) {
-  return (
-    <div className="px-5 py-4 border-l-2" style={{ borderColor: NAVY, backgroundColor: "#F2F5FA" }}>
-      {children}
-    </div>
   );
 }
 
@@ -98,7 +90,7 @@ function resumeScreen(p) {
   return "preview";
 }
 
-const INSTRUMENT_TYPES = ["Electric Guitars", "Acoustic Guitars", "Electric Bass Guitars", "Acoustic Electric Bass Guitars", "Other"];
+const INSTRUMENT_TYPES = INSTRUMENT_CATEGORIES;
 
 const STORY_PROMPTS = [
   { label: "Who You Are", hint: "Introduce yourself - where you're from, your background, what makes you, you." },
@@ -326,6 +318,15 @@ export default function BuilderOnboarding() {
   const part = (screen === "basics" || screen === "story" || screen === "photos" || screen === "preview") ? 1 : 2;
   const stepOfThree = screen === "basics" ? 1 : screen === "story" ? 2 : screen === "photos" ? 3 : null;
   const part1Complete = screen === "preview" || part === 2;
+  // Builders who offer both get a two-step Part 2 (custom builds, then a stock listing).
+  const bothModes = !!(form.offers_stock_builds && form.offers_custom_builds);
+  const part2Label = !bothModes
+    ? null
+    : screen === "listing"
+      ? "Stock listing · Step 2 of 2"
+      : screen === "build" || screen === "options"
+        ? "Custom builds · Step 1 of 2"
+        : null;
   const nextDisabled = saving
     || (screen === "basics" && (
       !legalChecked.privacy_policy ||
@@ -380,7 +381,13 @@ export default function BuilderOnboarding() {
             </div>
           </div>
           {screen !== "welcome" && (
-            <OnboardingProgress part={part} step={stepOfThree} part1Complete={part1Complete} />
+            <OnboardingProgress
+              part={part}
+              step={stepOfThree}
+              part1Complete={part1Complete}
+              part2Label={part2Label}
+              part2Done={screen === "ready"}
+            />
           )}
         </div>
       </div>
@@ -616,7 +623,6 @@ export default function BuilderOnboarding() {
                   ]}
                   checked={legalChecked}
                   onChange={(id, val) => setLegalChecked(prev => ({ ...prev, [id]: val }))}
-                  smallPrint='By continuing, you agree to the Privacy Policy.'
                 />
               </div>
             </div>
@@ -625,11 +631,6 @@ export default function BuilderOnboarding() {
           {/* PART 1 - STEP 2: Your story */}
           {screen === "story" && (
             <div className="space-y-6">
-              <GuidanceCard>
-                <p className="text-xs font-semibold mb-1" style={{ color: "#333333" }}>What buyers connect with</p>
-                <p className="text-xs leading-relaxed" style={{ color: "#333333" }}>Buyers respond to specificity - your background, what you care about, how you work. A genuine story, at any stage of your career, is what makes someone choose to reach out. Start with a first draft and refine it whenever you're ready.</p>
-              </GuidanceCard>
-
               {/* Writing prompts */}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "#8A8A8A" }}>Need a starting point?</p>
@@ -663,7 +664,7 @@ export default function BuilderOnboarding() {
                   <label className="block text-sm font-bold mb-0.5" style={{ color: "#1A1A1A" }}>
                     {shopName ? `The ${shopName} story` : "Your brand story"}
                   </label>
-                  <p className="text-xs" style={{ color: "#9A9A9A" }}>In your own voice - honest, specific, and as long or short as feels right.</p>
+                  <p className="text-xs" style={{ color: "#9A9A9A" }}>In your own voice - honest, specific, and 3 to 6 sentences is plenty.</p>
                 </div>
                 <div className="px-5 pb-2">
                   <textarea
@@ -687,7 +688,7 @@ export default function BuilderOnboarding() {
                 <Input field="tag_line" value={form.tag_line} onChange={updateForm} placeholder='e.g. "Handbuilt electric guitars from the Pacific Northwest"' />
               </Field>
 
-              <Field label="Short intro (optional)" hint="One or two sentences that sum up your shop. This is the first thing buyers see when they're browsing builders, before they click into your storefront. Think of it as the short version of your story above.">
+              <Field label="Short intro (optional)" hint="One or two sentences that sum up your shop. Your builder card on the Meet Our Builders page shows this when you don't add a tagline. Think of it as the short version of your story above.">
                 <textarea
                   rows={2}
                   value={form.bio || ""}
@@ -884,6 +885,10 @@ export default function BuilderOnboarding() {
                     profile={profile}
                     onSaved={afterBuildOptions}
                     onSkip={afterBuildOptions}
+                    hideIntro
+                    presetCategories={(form.instrument_types_built || [])
+                      .map(i => i.type)
+                      .filter(t => INSTRUMENT_CATEGORIES.includes(t))}
                   />
                 )}
               </div>
@@ -894,9 +899,14 @@ export default function BuilderOnboarding() {
           {screen === "listing" && (
             <div>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>List an instrument you have available</h1>
-              <p className="text-base leading-relaxed mb-8" style={{ color: "#5A5A5A" }}>
+              <p className="text-base leading-relaxed mb-4" style={{ color: "#5A5A5A" }}>
                 Add one instrument that's ready to sell. Include photos, specs, and a price. You can add more anytime from your dashboard. Your listing won't be public until your storefront is approved.
               </p>
+              {form.offers_custom_builds && (
+                <p className="text-sm leading-relaxed mb-8" style={{ color: "#4A5A6A" }}>
+                  You've set up your custom builds, so this is optional. Add a stock listing now or anytime from your dashboard.
+                </p>
+              )}
               <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
                 <ProductListingForm
                   form={listingForm}

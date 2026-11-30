@@ -8,9 +8,15 @@
 
 export function hasSpecOptions(listing) {
   const opts = listing?.available_spec_options || {};
-  return Object.values(opts).some((v) =>
-    Array.isArray(v) ? v.length > 0 : typeof v === "string" ? v.trim() !== "" : false
-  );
+  return Object.values(opts).some((v) => {
+    if (Array.isArray(v)) return v.length > 0;
+    if (typeof v === "string") return v.trim() !== "";
+    // Multiselect fields are stored as { options: [...], notes: "..." }
+    if (v && typeof v === "object") {
+      return (v.options?.length || 0) > 0 || (v.notes || "").trim() !== "";
+    }
+    return false;
+  });
 }
 
 export async function loadSpecListing(base44, builderId) {

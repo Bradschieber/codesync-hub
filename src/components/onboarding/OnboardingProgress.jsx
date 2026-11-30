@@ -10,7 +10,7 @@ const NAVY = "#1B2B4B";
  * step: 1 | 2 | 3 — step within Part 1 (null when not in a numbered step).
  * part1Complete: true once the storefront preview is reached.
  */
-export default function OnboardingProgress({ part = 1, step = null, part1Complete = false }) {
+export default function OnboardingProgress({ part = 1, step = null, part1Complete = false, part2Label = null, part2Done = false }) {
   const part1Done = part === 2 || part1Complete;
   const part1Active = part === 1 && !part1Done;
   const part2Active = part === 2;
@@ -60,7 +60,7 @@ export default function OnboardingProgress({ part = 1, step = null, part1Complet
             </span>
           </div>
           <p className="text-[11px] mt-0.5 pl-6" style={{ color: "#9A9A9A" }}>
-            {part2Active ? "About 10 minutes" : ""}
+            {part2Active ? (part2Done ? "Complete" : part2Label || "About 10 minutes") : ""}
           </p>
         </div>
       </div>

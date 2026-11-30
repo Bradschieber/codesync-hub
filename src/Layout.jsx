@@ -94,22 +94,34 @@ export default function Layout({ children, currentPageName }) {
                   {l.label}
                 </Link>
               ))}
-              <button
-                onClick={() => {
-                track.builder.becomeFoundingBuilder({ source: 'header_nav' });
-                if (user && profile?.is_seller) {
-                  window.location.href = "/BuilderOnboarding";
-                } else {
-                  setBuilderModalOpen(true);
-                }
-              }}
-              className="text-sm font-medium transition-colors px-4 py-1.5 border"
-                style={{ color: "#1B2B4B", borderColor: "#1B2B4B", backgroundColor: "transparent" }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = "#1B2B4B"; e.currentTarget.style.color = "#fff"; }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = "transparent"; e.currentTarget.style.color = "#1B2B4B"; }}
-              >
-                Create Your Builder Profile
-              </button>
+              {user && isBuilder ? (
+                <Link
+                  to={createPageUrl("Dashboard")}
+                  className="text-sm font-medium transition-colors px-4 py-1.5 border"
+                  style={{ color: "#1B2B4B", borderColor: "#1B2B4B", backgroundColor: "transparent" }}
+                  onMouseEnter={e => { e.currentTarget.style.backgroundColor = "#1B2B4B"; e.currentTarget.style.color = "#fff"; }}
+                  onMouseLeave={e => { e.currentTarget.style.backgroundColor = "transparent"; e.currentTarget.style.color = "#1B2B4B"; }}
+                >
+                  My Dashboard
+                </Link>
+              ) : (
+                <button
+                  onClick={() => {
+                    track.builder.becomeFoundingBuilder({ source: 'header_nav' });
+                    if (user && profile?.is_seller) {
+                      window.location.href = "/BuilderOnboarding";
+                    } else {
+                      setBuilderModalOpen(true);
+                    }
+                  }}
+                  className="text-sm font-medium transition-colors px-4 py-1.5 border"
+                  style={{ color: "#1B2B4B", borderColor: "#1B2B4B", backgroundColor: "transparent" }}
+                  onMouseEnter={e => { e.currentTarget.style.backgroundColor = "#1B2B4B"; e.currentTarget.style.color = "#fff"; }}
+                  onMouseLeave={e => { e.currentTarget.style.backgroundColor = "transparent"; e.currentTarget.style.color = "#1B2B4B"; }}
+                >
+                  Create Your Builder Profile
+                </button>
+              )}
             </nav>
 
             {/* Actions */}
@@ -216,13 +228,24 @@ export default function Layout({ children, currentPageName }) {
                 {l.label}
               </Link>
             ))}
-            <button
-              onClick={() => { setMenuOpen(false); track.builder.becomeFoundingBuilder({ source: 'mobile_nav' }); if (user && profile?.is_seller) { window.location.href = "/BuilderOnboarding"; } else { setBuilderModalOpen(true); } }}
-              className="block w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors"
-              style={{ color: "#1B2B4B", backgroundColor: "#F4F7FB" }}
-            >
-              Join As A Builder
-            </button>
+            {user && isBuilder ? (
+              <Link
+                to={createPageUrl("Dashboard")}
+                onClick={() => setMenuOpen(false)}
+                className="block w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors"
+                style={{ color: "#1B2B4B", backgroundColor: "#F4F7FB" }}
+              >
+                My Dashboard
+              </Link>
+            ) : (
+              <button
+                onClick={() => { setMenuOpen(false); track.builder.becomeFoundingBuilder({ source: 'mobile_nav' }); if (user && profile?.is_seller) { window.location.href = "/BuilderOnboarding"; } else { setBuilderModalOpen(true); } }}
+                className="block w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors"
+                style={{ color: "#1B2B4B", backgroundColor: "#F4F7FB" }}
+              >
+                Join As A Builder
+              </button>
+            )}
           </div>
         )}
       </header>

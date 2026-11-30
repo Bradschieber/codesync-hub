@@ -7,7 +7,6 @@ import { getCardFallbackColor, getSchemeTextColor } from "@/lib/storefrontScheme
  */
 export default function BuilderCardPreview({ builder }) {
   const name = builder.business_name || builder.display_name || "Your shop";
-  const initial = name[0]?.toUpperCase() || "B";
   const fallbackColor = getCardFallbackColor(builder.storefront_color_scheme);
   const fallbackTextColor = getSchemeTextColor(builder.storefront_color_scheme);
   const tagline = builder.tag_line || builder.bio || null;
@@ -21,9 +20,17 @@ export default function BuilderCardPreview({ builder }) {
         {builder.card_photo_url ? (
           <img src={builder.card_photo_url} alt={name} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: fallbackColor }}>
-            <span className="font-bold" style={{ fontSize: "3rem", opacity: 0.85, color: fallbackTextColor }}>
-              {initial}
+          <div className="w-full h-full flex items-center justify-center px-5" style={{ backgroundColor: fallbackColor }}>
+            <span
+              className="text-center"
+              style={{
+                fontFamily: "Georgia, 'Times New Roman', serif",
+                fontSize: "1.15rem",
+                lineHeight: 1.3,
+                color: fallbackTextColor,
+              }}
+            >
+              {name}
             </span>
           </div>
         )}

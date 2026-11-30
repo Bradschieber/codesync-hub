@@ -11,7 +11,6 @@ export default function BuilderCard({ builder, listings = [] }) {
   const [hovered, setHovered] = useState(false);
 
   const name = builder.business_name || builder.display_name || "Builder";
-  const initial = name[0]?.toUpperCase() || "B";
   const fallbackColor = getCardFallbackColor(builder.storefront_color_scheme);
   const fallbackTextColor = getSchemeTextColor(builder.storefront_color_scheme);
 
@@ -47,10 +46,18 @@ export default function BuilderCard({ builder, listings = [] }) {
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
-          // Fallback: solid storefront accent color with initial - looks intentional, not empty
-          <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: fallbackColor }}>
-            <span className="font-bold" style={{ fontSize: "3rem", opacity: 0.85, color: fallbackTextColor }}>
-              {initial}
+          // Fallback: shop name set in the theme color - looks intentional, not empty
+          <div className="w-full h-full flex items-center justify-center px-6" style={{ backgroundColor: fallbackColor }}>
+            <span
+              className="text-center"
+              style={{
+                fontFamily: "Georgia, 'Times New Roman', serif",
+                fontSize: "1.5rem",
+                lineHeight: 1.3,
+                color: fallbackTextColor,
+              }}
+            >
+              {name}
             </span>
           </div>
         )}

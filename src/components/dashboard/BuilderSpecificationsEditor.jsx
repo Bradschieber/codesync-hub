@@ -5,14 +5,20 @@
  * For free-text specs: a notes textarea describing what they offer.
  */
 
-const WOOD_OPTIONS = ["Alder", "Ash", "Basswood", "Bubinga", "Koa", "Mahogany", "Maple", "Pine", "Poplar", "Rosewood", "Walnut", "Other"];
+import { INSTRUMENT_CATEGORIES, ELECTRIC_WOOD, ACOUSTIC_TOP, ACOUSTIC_SIDES_BACK, FRETBOARD_MATERIAL } from "@/lib/specOptions";
+
+// Same lists the Add Listing form uses, so a builder's offered options and their
+// listings can't drift apart. Top/back cover both electric and acoustic woods.
+const union = (...lists) => [...new Set(lists.flat())];
+const TOP_WOOD_OPTIONS = union(ELECTRIC_WOOD, ACOUSTIC_TOP);
+const BACK_WOOD_OPTIONS = union(ELECTRIC_WOOD, ACOUSTIC_SIDES_BACK);
 
 const SPEC_DEFINITIONS = [
   {
     key: "instrumentCategory",
     label: "Instrument Categories",
     type: "multiselect",
-    options: ["Electric Guitars", "Electric Bass Guitar", "Acoustic Guitar", "Acoustic Bass Guitar", "Other"],
+    options: INSTRUMENT_CATEGORIES,
   },
   {
     key: "handedness",
@@ -36,19 +42,25 @@ const SPEC_DEFINITIONS = [
     key: "topWood",
     label: "Top / Body Wood",
     type: "multiselect",
-    options: WOOD_OPTIONS,
+    options: TOP_WOOD_OPTIONS,
   },
   {
     key: "backWood",
     label: "Back Wood",
     type: "multiselect",
-    options: WOOD_OPTIONS,
+    options: BACK_WOOD_OPTIONS,
   },
   {
     key: "middleWood",
     label: "Middle Wood",
     type: "multiselect",
-    options: WOOD_OPTIONS,
+    options: ELECTRIC_WOOD,
+  },
+  {
+    key: "sideWood",
+    label: "Side Wood (acoustic)",
+    type: "multiselect",
+    options: ACOUSTIC_SIDES_BACK,
   },
   {
     key: "topGrainDetails",
@@ -118,9 +130,9 @@ const SPEC_DEFINITIONS = [
   },
   {
     key: "fretMaterial",
-    label: "Fret Material",
-    type: "notes",
-    placeholder: "Describe fret material options (e.g. nickel silver, stainless steel, EVO gold...)",
+    label: "Fretboard Material",
+    type: "multiselect",
+    options: FRETBOARD_MATERIAL,
   },
   {
     key: "pickupConfiguration",
@@ -170,7 +182,7 @@ function MultiSelectSpec({ definition, value, onChange }) {
         type="text"
         value={notes}
         onChange={e => onChange({ options: selected, notes: e.target.value })}
-        placeholder="Optional note to buyers (e.g. 'Other species available on request')..."
+        placeholder="Optional note to buyers."
         className="w-full border border-stone-200 rounded-lg px-3 py-1.5 text-xs text-stone-600 focus:outline-none focus:ring-1 focus:ring-wine-400 bg-stone-50"
       />
     </div>
@@ -193,16 +205,18 @@ function NotesSpec({ definition, value, onChange }) {
   );
 }
 
-export default function BuilderSpecificationsEditor({ specOptions = {}, onChange }) {
+export default function BuilderSpecificationsEditor({ specOptions = {}, onChange, hideIntro = false }) {
   function updateSpec(key, val) {
     onChange({ ...specOptions, [key]: val });
   }
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-stone-500 leading-relaxed">
-        For each specification, select the options you offer. Buyers will only see your available options when filling out the request form. Add notes to give buyers extra guidance.
-      </p>
+      {!hideIntro && (
+        <p className="text-xs text-stone-500 leading-relaxed">
+          For each specification, select the options you offer. Buyers will only see your available options when filling out the request form. Add notes to give buyers extra guidance.
+        </p>
+      )}
       {SPEC_DEFINITIONS.map(def => (
         def.type === "multiselect" ? (
           <MultiSelectSpec

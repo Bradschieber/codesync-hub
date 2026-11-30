@@ -36,7 +36,7 @@ export default function StorefrontHeaderPreview({ builder, showStory = true, mob
             style={{ objectPosition: "center" }}
           />
         )}
-        <div className="absolute inset-0" style={{ background: overlay }} />
+        {builder.banner_image_url && <div className="absolute inset-0" style={{ background: overlay }} />}
         <div className="absolute inset-x-0 bottom-0" style={{ padding: cqw(16, 375) }}>
           <p className="font-bold" style={{ color: textColor, fontSize: cqw(24, 375), lineHeight: 1.15 }}>{name}</p>
           {builder.tag_line && (
@@ -63,7 +63,7 @@ export default function StorefrontHeaderPreview({ builder, showStory = true, mob
         {builder.banner_image_url && (
           <img src={builder.banner_image_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
         )}
-        <div className="absolute inset-0" style={{ background: overlay }} />
+        {builder.banner_image_url && <div className="absolute inset-0" style={{ background: overlay }} />}
 
         <div
           className="relative z-10"

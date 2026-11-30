@@ -1,5 +1,6 @@
 import { MapPin, Facebook, Instagram, Star, Award, Heart, HeartOff, MessageSquare, Hammer, Clock, DollarSign, Guitar, Package, Check } from "lucide-react";
 import { normalizeSocialUrl } from "@/lib/socialLinks";
+import { getCardFallbackColor } from "@/lib/storefrontSchemes";
 
 const NAVY = "#1B2B4B";
 
@@ -52,6 +53,16 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
   const layout = LAYOUT_CONFIG[builder.storefront_layout] || LAYOUT_CONFIG["classic"];
   const name = builder.business_name || builder.display_name || "Builder";
 
+  // Over a flat theme color the small chips need to follow the theme's text color
+  // (white chips vanish on Warm Ivory); over a photo they stay white.
+  const chipStyle = builder.banner_image_url
+    ? undefined
+    : {
+        color: scheme.textColor,
+        borderColor: withAlpha(scheme.textColor, 0.35),
+        backgroundColor: withAlpha(scheme.textColor, 0.12),
+      };
+
   function scrollToSection(id) {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -88,17 +99,15 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
 
       {/* ── BANNER ── */}
       <div
-        className={`relative ${scheme.banner ? `bg-gradient-to-r ${scheme.banner}` : ""}`}
-        style={{ minHeight: layout.bannerMinHeight, ...(scheme.solid ? { backgroundColor: scheme.solid } : {}) }}
+        className="relative"
+        style={{ minHeight: layout.bannerMinHeight, backgroundColor: getCardFallbackColor(builder.storefront_color_scheme) }}
       >
-        {builder.banner_image_url ? (
+        {builder.banner_image_url && (
           <img src={builder.banner_image_url} alt="Banner" className="absolute inset-0 w-full h-full object-cover" />
-        ) : (
-          <div className="absolute inset-0 opacity-10 bg-[url('https://images.unsplash.com/photo-1510915361894-db8b60106cb1?w=800')] bg-cover bg-center" />
         )}
 
-        {/* Overlay - heavier on left for "classic", gradient-from-bottom for "showcase" */}
-        <div className="absolute inset-0" style={layout.overlayStyle} />
+        {/* Overlay only over a photo - without one the theme color shows flat */}
+        {builder.banner_image_url && <div className="absolute inset-0" style={layout.overlayStyle} />}
 
         {builder.is_featured && (
           <span className="absolute top-4 left-4 text-white text-xs font-medium px-3 py-1 rounded-full flex items-center gap-1 z-10" style={{ backgroundColor: NAVY }}>
@@ -136,7 +145,7 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
           )}
           <div className="flex items-center gap-2 flex-wrap mb-6">
             {builder.is_verified && (
-              <span className="flex items-center gap-1 text-xs font-semibold text-white bg-white/20 border border-white/30 px-2.5 py-0.5 rounded-full backdrop-blur-sm">
+              <span className="flex items-center gap-1 text-xs font-semibold text-white bg-white/20 border border-white/30 px-2.5 py-0.5 rounded-full backdrop-blur-sm" style={chipStyle}>
                 <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9.19 8.62L2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.62L12 2z"/></svg>
                 Verified
               </span>
@@ -147,7 +156,7 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
               </span>
             )}
             {reviewCount === 0 && (
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-white/30 bg-white/15 text-white/90 backdrop-blur-sm">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-white/30 bg-white/15 text-white/90 backdrop-blur-sm" style={chipStyle}>
                 New Builder
               </span>
             )}

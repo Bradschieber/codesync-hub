@@ -11,7 +11,14 @@ const NAVY = "#1B2B4B";
  * Used on Dashboard → Custom Builds → My Specifications and in Onboarding Part 2.
  * Locks itself when the builder doesn't offer custom builds, and can turn them on in one step.
  */
-export default function CustomBuildOptionsPanel({ profile, onSaved, onSkip, onProfileUpdated }) {
+export default function CustomBuildOptionsPanel({
+  profile,
+  onSaved,
+  onSkip,
+  onProfileUpdated,
+  hideIntro = false,
+  presetCategories = [],
+}) {
   const [enabled, setEnabled] = useState(profile?.offers_custom_builds === true);
   const [specOptions, setSpecOptions] = useState({});
   const [loading, setLoading] = useState(true);
@@ -31,7 +38,18 @@ export default function CustomBuildOptionsPanel({ profile, onSaved, onSkip, onPr
     }
     loadSpecListing(base44, profile.id)
       .then((listing) => {
-        if (active) setSpecOptions(listing?.available_spec_options || {});
+        if (!active) return;
+        const loaded = listing?.available_spec_options || {};
+        // Pre-select the instrument categories the builder already chose in Part 1.
+        const hasCategories = (loaded.instrumentCategory?.options || []).length > 0;
+        if (!hasCategories && presetCategories.length > 0) {
+          setSpecOptions({
+            ...loaded,
+            instrumentCategory: { options: presetCategories, notes: loaded.instrumentCategory?.notes || "" },
+          });
+        } else {
+          setSpecOptions(loaded);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -102,7 +120,7 @@ export default function CustomBuildOptionsPanel({ profile, onSaved, onSkip, onPr
 
   return (
     <div>
-      <BuilderSpecificationsEditor specOptions={specOptions} onChange={setSpecOptions} />
+      <BuilderSpecificationsEditor specOptions={specOptions} onChange={setSpecOptions} hideIntro={hideIntro} />
 
       <button
         type="button"

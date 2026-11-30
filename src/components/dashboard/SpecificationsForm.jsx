@@ -1,36 +1,4 @@
-const ACOUSTIC_SIDES_BACK = [
-  "African Blackwood", "African Mahogany / Khaya", "American Cherry", "Black Limba / Korina",
-  "Black Walnut", "Bocote", "Bubinga", "Chechen", "Claro Walnut", "Cocobolo",
-  "East Indian Rosewood", "Gaboon Ebony", "Gonçalo Alves", "Granadillo", "Honduran Mahogany",
-  "Honduran Rosewood", "Katalox", "Koa", "Macassar Ebony", "Madagascar Rosewood",
-  "Mahogany", "Mango", "Maple", "Mediterranean Cypress", "Myrtle", "Oak",
-  "Osage Orange", "Ovangkol", "Padauk", "Pau Ferro / Bolivian Rosewood", "Sapele",
-  "Sassafras", "Sipo", "Spanish Cedar", "Sycamore", "Tasmanian Blackwood",
-  "Walnut", "Wenge", "White Limba / Korina", "Zebrawood", "Ziricote",
-  "Other / Custom Wood"
-];
-
-const ACOUSTIC_TOP = [
-  "Adirondack Spruce / Red Spruce", "Alpine Spruce", "Carpathian Spruce", "Douglas Fir",
-  "Engelmann Spruce", "European Spruce", "German Spruce", "Italian Spruce", "Koa",
-  "Lutz Spruce", "Mahogany", "Norway Spruce", "Port Orford Cedar", "Redwood",
-  "Sitka Spruce", "Western Red Cedar", "Western Hemlock", "Yellow Cedar / Alaska Cedar",
-  "Other / Custom Wood"
-];
-
-const ELECTRIC_WOOD = [
-  "African Blackwood", "African Mahogany / Khaya", "Alder", "American Cherry",
-  "American Elm", "American Sycamore", "Ash", "Aspen", "Basswood", "Black Limba / Korina",
-  "Black Walnut", "Bloodwood", "Bocote", "Bubinga", "Buckeye", "Catalpa", "Chechen",
-  "Claro Walnut", "Cocobolo", "Douglas Fir", "Gaboon Ebony", "Gonçalo Alves",
-  "Granadillo", "Hackberry", "Hard Ash / Northern Ash", "Hard Maple", "Honduran Mahogany",
-  "Katalox", "Koa", "Lacewood", "Macassar Ebony", "Mahogany", "Mango", "Maple",
-  "Myrtle", "Oak", "Ovangkol", "Padauk", "Paulownia", "Pine", "Poplar",
-  "Port Orford Cedar", "Purpleheart", "Redwood", "Roasted Maple", "Sapele", "Sassafras",
-  "Sipo", "Soft Maple", "Spanish Cedar", "Sugar Pine", "Swamp Ash",
-  "Tasmanian Blackwood", "Walnut", "Wenge", "White Limba / Korina", "Yellowheart",
-  "Zebrawood", "Ziricote", "Other / Custom Wood"
-];
+import { ELECTRIC_WOOD, ACOUSTIC_TOP, ACOUSTIC_SIDES_BACK, INSTRUMENT_CATEGORIES, FRETBOARD_MATERIAL } from "@/lib/specOptions";
 
 function SpecSelect({ label, value, onChange, options, placeholder = "Select...", builderOptions, builderNotes }) {
   const filteredOptions = builderOptions && builderOptions.length > 0
@@ -119,7 +87,7 @@ export default function SpecificationsForm({ specs = {}, onChange, builderSpecOp
               label="Instrument Category"
               value={specs.instrumentCategory}
               onChange={v => update("instrumentCategory", v)}
-              options={["Electric Guitars", "Electric Bass Guitar", "Acoustic Guitar", "Acoustic Bass Guitar", "Other"]}
+              options={INSTRUMENT_CATEGORIES}
               builderOptions={bo("instrumentCategory")} builderNotes={bn("instrumentCategory")}
             />
             {specs.instrumentCategory === "Other"
@@ -303,7 +271,7 @@ export default function SpecificationsForm({ specs = {}, onChange, builderSpecOp
           label="Fretboard Material"
           value={specs.fretMaterial}
           onChange={v => update("fretMaterial", v)}
-          options={["African Blackwood", "Bloodwood", "Bocote", "Bubinga", "Chechen", "Cocobolo", "East Indian Rosewood", "Gaboon Ebony", "Gonçalo Alves", "Granadillo", "Honduran Rosewood", "Indian Laurel", "Jatoba", "Katalox", "Macassar Ebony", "Madagascar Rosewood", "Maple", "Padauk", "Pau Ferro / Bolivian Rosewood", "Persimmon", "Purpleheart", "Roasted Maple", "Snakewood", "Wenge", "Ziricote", "Richlite", "Micarta / Composite", "Other / Custom Material"]}
+          options={FRETBOARD_MATERIAL}
           builderOptions={bo("fretMaterial")} builderNotes={bn("fretMaterial")}
         />
       </div>

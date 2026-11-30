@@ -78,12 +78,10 @@ export default function DashboardCustomBuilds() {
         </div>
 
         {!profile?.stripe_payouts_enabled && (
-          <div className="mb-5 flex items-start gap-3 p-4 border rounded-xl bg-wine-50 border-wine-200">
-            <span className="text-wine-500 text-lg flex-shrink-0">⚠</span>
-            <div>
-              <p className="text-sm font-semibold text-wine-900">Stripe account required to accept custom builds</p>
-              <p className="text-xs text-wine-700 mt-0.5">Connect your Stripe account before activating custom build listings. <a href="/Dashboard" className="underline font-medium">Set up Stripe →</a></p>
-            </div>
+          <div className="mb-5 p-4 border rounded-xl" style={{ borderColor: "#E3E0D8", backgroundColor: "#F7F8FA" }}>
+            <p className="text-sm leading-relaxed" style={{ color: "#4A5A6A" }}>
+              Set your options now. Buyers can request quotes once your storefront is approved and payments are connected.
+            </p>
           </div>
         )}
 
