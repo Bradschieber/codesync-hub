@@ -1,7 +1,4 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
-import Stripe from 'npm:stripe@14.21.0';
-
-const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
 Deno.serve(async (req) => {
   try {
@@ -36,44 +33,13 @@ Deno.serve(async (req) => {
       admin_user_id: user.id,
     });
 
-    // Create Stripe transfer
-    let stripeTransfer;
-    try {
-      stripeTransfer = await stripe.transfers.create({
-        amount: transferAmountCents,
-        currency: 'usd',
-        destination: ti.stripe_account_id_destination,
-        metadata: {
-          transfer_instruction_id: ti.id,
-          order_id: ti.order_id,
-          builder_id: ti.builder_id,
-          platform: 'stringed_collective',
-        },
-      });
-    } catch (stripeError) {
-      // Mark as failed
-      await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-        status: 'failed',
-        failure_reason: stripeError.message,
-      });
-      await base44.asServiceRole.entities.Order.update(ti.order_id, { payout_status: 'payout_failed' });
-      await base44.asServiceRole.entities.AuditLog.create({
-        event_type: 'TRANSFER_FAILED',
-        entity_type: 'TransferInstruction',
-        entity_id: ti.id,
-        order_id: ti.order_id,
-        actor_user_id: user.id,
-        actor_role: 'admin',
-        details_json: { error: stripeError.message },
-      });
-      return Response.json({ error: 'Stripe transfer failed: ' + stripeError.message }, { status: 500 });
-    }
-
-    // Transfer succeeded
+    // The builder was already paid at charge time: the order was charged as a
+    // destination charge, so Stripe moved their share into their connected account
+    // then. This records the release — it must never move money a second time.
     await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
       status: 'succeeded',
-      stripe_transfer_id: stripeTransfer.id,
       actual_release_date: new Date().toISOString(),
+      admin_notes: `Released — paid at charge time (destination charge). ${ti.admin_notes || ''}`.trim(),
     });
 
     await base44.asServiceRole.entities.Order.update(ti.order_id, {
@@ -100,9 +66,9 @@ Deno.serve(async (req) => {
       actor_user_id: user.id,
       actor_role: 'admin',
       details_json: {
-        stripe_transfer_id: stripeTransfer.id,
         amount: ti.transfer_amount_net,
         destination: ti.stripe_account_id_destination,
+        paid_at_charge: true,
       },
     });
 
@@ -115,8 +81,8 @@ Deno.serve(async (req) => {
 
     return Response.json({
       success: true,
-      stripeTransferId: stripeTransfer.id,
-      amountTransferred: ti.transfer_amount_net,
+      amountReleased: ti.transfer_amount_net,
+      paidAtCharge: true,
     });
 
   } catch (error) {

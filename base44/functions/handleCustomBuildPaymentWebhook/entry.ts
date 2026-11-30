@@ -57,8 +57,13 @@ Deno.serve(async (req) => {
     }
 
     const paidAmount = paymentIntent.amount / 100;
-    const platformFee = Math.round(paidAmount * 0.05 * 100) / 100;
-    const builderNet = paidAmount - platformFee - actualStripeFee;
+    // Deposit net: the deposit minus the platform fee, the tax collected with it
+    // (retained by the platform for remittance) and the card processing fee. This is
+    // what the destination charge already paid the builder at charge time.
+    const depositTax = order.tax_amount_deposit || 0;
+    const depositBase = paidAmount - depositTax;
+    const platformFee = Math.round(depositBase * 0.05 * 100) / 100;
+    const builderNet = Math.round((depositBase - platformFee - actualStripeFee) * 100) / 100;
 
     if (paymentType === 'custom_build_deposit') {
       // First-sale protection: use builder-level flag, not order-type-specific flag

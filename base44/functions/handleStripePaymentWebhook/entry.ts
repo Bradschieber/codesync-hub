@@ -55,7 +55,11 @@ Deno.serve(async (req) => {
 
       const grossAmount = paymentIntent.amount / 100;
       const platformFee = order.platform_fee_amount || Math.round(grossAmount * 0.05 * 100) / 100;
-      const builderNet = grossAmount - platformFee - actualStripeFee;
+      // Tax is retained by the platform for remittance, so it is not part of the
+      // builder's payout. This net is what the destination charge already put in
+      // the builder's connected account at charge time.
+      const taxAmount = order.tax_amount || 0;
+      const builderNet = Math.round((grossAmount - platformFee - taxAmount - actualStripeFee) * 100) / 100;
 
       // Update Order
       await base44.asServiceRole.entities.Order.update(order.id, {

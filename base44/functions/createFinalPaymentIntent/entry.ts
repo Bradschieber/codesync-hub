@@ -74,12 +74,16 @@ Deno.serve(async (req) => {
     const totalFinalCents = finalCents + taxAmountCents;
     const platformFeeCents = Math.round(finalCents * 0.05);
     const stripeFeeCents = estimateStripeFee(totalFinalCents);
-    const builderNetCents = finalCents - platformFeeCents - stripeFeeCents;
+    // Destination charge: the builder is paid once, at charge time. The application
+    // fee covers the platform fee, the collected tax and the card processing fee, so
+    // the builder's connected account receives exactly builderNetCents.
+    const applicationFeeCents = platformFeeCents + taxAmountCents + stripeFeeCents;
+    const builderNetCents = totalFinalCents - applicationFeeCents;
 
     const paymentIntent = await stripe.paymentIntents.create({
       amount: totalFinalCents,
       currency: 'usd',
-      application_fee_amount: platformFeeCents,
+      application_fee_amount: applicationFeeCents,
       transfer_data: { destination: builder.stripe_account_id },
       metadata: {
         order_id: order.id,

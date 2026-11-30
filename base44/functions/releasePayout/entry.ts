@@ -1,7 +1,4 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
-import Stripe from 'npm:stripe@14.21.0';
-
-const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
 Deno.serve(async (req) => {
   try {
@@ -151,47 +148,14 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, message: 'Payout released (manual — no Stripe transfer, no real charge on order).', amount: builderNet });
     }
 
-    // Real Stripe transfer
-    await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-      status: 'transfer_initiated',
-    });
-
-    const transferAmountCents = Math.round(builderNet * 100);
-    let stripeTransfer;
-    try {
-      stripeTransfer = await stripe.transfers.create({
-        amount: transferAmountCents,
-        currency: 'usd',
-        destination: builderProfile.stripe_account_id,
-        metadata: {
-          transfer_instruction_id: ti.id,
-          order_id: order.id,
-          builder_id: order.builder_id,
-          platform: 'stringed_collective',
-        },
-      });
-    } catch (stripeError) {
-      await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-        status: 'failed',
-        failure_reason: stripeError.message,
-      });
-      await base44.asServiceRole.entities.Order.update(order.id, { payout_status: 'payout_failed' });
-      await base44.asServiceRole.entities.AuditLog.create({
-        event_type: 'TRANSFER_FAILED',
-        entity_type: 'TransferInstruction',
-        entity_id: ti.id,
-        order_id: order.id,
-        actor_user_id: user.id,
-        actor_role: 'admin',
-        details_json: { error: stripeError.message },
-      });
-      return Response.json({ error: 'Stripe transfer failed: ' + stripeError.message }, { status: 500 });
-    }
-
+    // The builder was already paid at charge time: this order was charged as a
+    // destination charge, so Stripe moved their share into their connected account
+    // then. Releasing the payout records that release — it must never move money
+    // a second time.
     await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
       status: 'succeeded',
-      stripe_transfer_id: stripeTransfer.id,
       actual_release_date: new Date().toISOString(),
+      admin_notes: `Released — paid at charge time (destination charge). ${adminNotes || ''}`.trim(),
     });
 
     await base44.asServiceRole.entities.Order.update(order.id, {
@@ -218,13 +182,13 @@ Deno.serve(async (req) => {
       actor_user_id: user.id,
       actor_role: 'admin',
       details_json: {
-        stripe_transfer_id: stripeTransfer.id,
         amount: builderNet,
         destination: builderProfile.stripe_account_id,
+        paid_at_charge: true,
       },
     });
 
-    return Response.json({ success: true, stripeTransferId: stripeTransfer.id, amountTransferred: builderNet });
+    return Response.json({ success: true, amountReleased: builderNet, paidAtCharge: true });
 
   } catch (error) {
     console.error('releasePayout error:', error);

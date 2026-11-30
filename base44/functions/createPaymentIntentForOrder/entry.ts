@@ -52,11 +52,13 @@ Deno.serve(async (req) => {
     const platformFeeCents = Math.round(subtotalCents * 0.05);
     const stripeFeeCents = estimateStripeFee(grossAmountCents);
 
-    // Application fee = platform fee + collected tax.
-    // The platform (merchant of record for destination charges) retains the
-    // tax for remittance; the builder receives 95% of subtotal + shipping.
-    const applicationFeeCents = platformFeeCents + taxCents;
-    const builderNetCents = grossAmountCents - applicationFeeCents - stripeFeeCents;
+    // Application fee = platform fee + collected tax + card processing fee.
+    // This is a destination charge: Stripe moves the builder's share into their
+    // connected account at charge time, and the application fee is all the
+    // platform keeps. The builder is therefore paid exactly once, here — the
+    // payout step only records the release and never moves money again.
+    const applicationFeeCents = platformFeeCents + taxCents + stripeFeeCents;
+    const builderNetCents = grossAmountCents - applicationFeeCents;
 
     // First-sale protection: active until builder has completed one fully paid-out sale
     const isFirstTransaction = !builder.is_first_sale_completed;
