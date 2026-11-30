@@ -28,7 +28,7 @@ const faqSections = [
     items: [
       {
         question: "How do I get started as a builder?",
-        answer: "Builders get started by creating an account, setting up their profile, adding their builder policies, and creating listings.\n\nYour profile is where buyers begin to understand who you are, what you build, and what kind of care you bring to the work.",
+        answer: "Create an account, then follow two short setup parts: set up your shop (your name, your story, and a few photos), then add your first build, either a stock listing or the custom build options you offer. After that, a short checklist on your dashboard covers your policies, business details, references, and notification preferences. Submit your storefront for review, and connect Stripe so you can get paid. The Builder Quick Start Guide walks through each step.",
       },
       {
         question: "What builder policies do I need to set up?",
@@ -132,7 +132,7 @@ const faqSections = [
     items: [
       {
         question: "What does Stringed Collective cost?",
-        answer: "Builders can join Stringed Collective without listing fees or monthly subscription fees. The platform collects a 5% transaction fee on completed sales, subject to any approved founding-builder or promotional program.",
+        answer: "There are no listing fees or monthly subscription fees. Stringed Collective collects a 5% platform fee on completed sales, subject to any approved founding-builder or promotional program. Card payments are processed by Stripe, and standard processing fees (currently 2.9% + 30¢ per payment for US cards, with an additional fee for international cards) are deducted from each payment before payout.",
       },
       {
         question: "Can I complete a transaction outside the platform with a buyer I met on Stringed Collective?",
