@@ -23,6 +23,8 @@ import LegalLink from "../components/legal/LegalLink";
 import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "../lib/legalConfig";
 import StripeConnectOnboarding from "../components/builder/StripeConnectOnboarding";
 import NotificationPreferences from "../components/dashboard/NotificationPreferences";
+import ProductListingForm, { INITIAL_PRODUCT_FORM } from "../components/listings/ProductListingForm";
+import { buildProductPayload } from "@/lib/listingPayload";
 import { sendSmsWelcome } from "@/lib/smsWelcome";
 import {
   BANNER_CROP_ASPECT,
@@ -86,6 +88,8 @@ const SCREENS = [
   { key: "story",      label: "Your story" },
   { key: "photos",     label: "Your photos" },
   { key: "preview",    label: "Storefront preview" },
+  { key: "build",      label: "Add your first build" },
+  { key: "ready",      label: "Shop is set up" },
   { key: "business",   label: "Your Business" },
   { key: "policies",   label: "Shop Policies" },
   { key: "references", label: "References" },
@@ -200,6 +204,9 @@ export default function BuilderOnboarding() {
   const [legalAcceptanceLogged, setLegalAcceptanceLogged] = useState(false);
   const [step8LegalLogged, setStep8LegalLogged] = useState(false);
   const [smsError, setSmsError] = useState(null);
+  const [listingForm, setListingForm] = useState(INITIAL_PRODUCT_FORM);
+  const [uploadingListingImage, setUploadingListingImage] = useState(false);
+  const [savingBuild, setSavingBuild] = useState(false);
 
 
   useEffect(() => { loadUser(); }, []);
@@ -323,7 +330,7 @@ export default function BuilderOnboarding() {
 
   async function handleContinueToPart2() {
     await saveProfile();
-    setScreen("business");
+    setScreen("build");
   }
 
   async function handleBack() {
@@ -360,6 +367,37 @@ export default function BuilderOnboarding() {
     navigate(createPageUrl("Dashboard"));
   }
 
+  async function handleSaveBuild() {
+    setSavingBuild(true);
+    try {
+      await saveProfile();
+      const hasListing = form.offers_stock_builds && listingForm.name?.trim() && listingForm.price;
+      if (hasListing && profile) {
+        await base44.entities.Product.create(buildProductPayload(listingForm, {
+          profileId: profile.id,
+          builderName: form.business_name || user?.full_name,
+        }));
+      }
+      setScreen("ready");
+    } finally {
+      setSavingBuild(false);
+    }
+  }
+
+  async function handleUploadListingImage(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingListingImage(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    setListingForm(f => ({ ...f, image_urls: [...f.image_urls, file_url] }));
+    setUploadingListingImage(false);
+    e.target.value = "";
+  }
+
+  function removeListingImage(idx) {
+    setListingForm(f => ({ ...f, image_urls: f.image_urls.filter((_, i) => i !== idx) }));
+  }
+
   const updateForm = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
   function addPhoto(url, dataUrl) {
@@ -389,6 +427,18 @@ export default function BuilderOnboarding() {
       !(form.offers_stock_builds || form.offers_custom_builds)
     ))
     || (screen === "policies" && !policyConfirmed);
+  const buildBoth = !!(form.offers_stock_builds && form.offers_custom_builds);
+  const customReady = !!(form.custom_build_description?.trim() || (form.custom_build_examples || []).length > 0);
+  const listingReady = !!(listingForm.name?.trim() && listingForm.price);
+  const listingStarted = !!(listingForm.name?.trim() || listingForm.price);
+  const canSaveBuild = !saving && !savingBuild && (
+    buildBoth
+      ? (customReady || listingReady) && (!listingStarted || listingReady)
+      : form.offers_custom_builds
+        ? customReady
+        : listingReady
+  );
+  const saveBuildLabel = buildBoth ? "Save and continue" : form.offers_custom_builds ? "Save custom builds" : "Save listing";
   const nextLabel =
     screen === "basics" ? "Continue to your story" :
     screen === "story" ? "Continue to photos" :
@@ -495,7 +545,22 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
-          {screen !== "welcome" && screen !== "preview" && (<>
+          {screen === "ready" && (
+            <div>
+              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Your shop is set up.</h1>
+              <p className="text-base leading-relaxed mb-8" style={{ color: "#5A5A5A" }}>Nice work. A few more things get you ready to go live: your shop policies, references, and payments. You can finish them now or come back anytime.</p>
+              <button
+                type="button"
+                onClick={() => setScreen("business")}
+                className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
+                style={{ backgroundColor: NAVY, letterSpacing: "0.01em" }}
+              >
+                Continue <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {screen !== "welcome" && screen !== "preview" && screen !== "ready" && (<>
 
           {/* Step header */}
           <div className="mb-10">
@@ -514,6 +579,11 @@ export default function BuilderOnboarding() {
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Your photos</h1>
               <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>Photos build buyer trust faster than anything else on your storefront. Start with 1 to 3 photos of your work: a finished instrument, a build in progress, or your bench. Phone photos are fine.</p>
               <p className="text-base leading-relaxed mt-3" style={{ color: "#5A5A5A" }}>For more detail, see our <Link to="/BuilderQuickStartGuide" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: "#1B2B4B" }}>Quick Start guide</Link>.</p>
+            </>}
+            {screen === "build" && <>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#AAAA9A", letterSpacing: "0.12em" }}>Part 2</p>
+              <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Add your first build</h1>
+              <p className="text-base leading-relaxed" style={{ color: "#5A5A5A" }}>A storefront with at least one build gets far more attention from buyers than an empty one. This is the most important step in getting discovered.</p>
             </>}
             {screen === "business" && <>
               <h1 className="text-3xl font-bold mb-3" style={{ color: "#1A1A1A" }}>
@@ -856,6 +926,79 @@ export default function BuilderOnboarding() {
             </div>
           )}
 
+          {/* PART 2 - ADD YOUR FIRST BUILD */}
+          {screen === "build" && (
+            <div className="space-y-8">
+              {buildBoth && (
+                <div className="px-5 py-4 border-l-2" style={{ borderColor: NAVY, backgroundColor: "#F2F5FA" }}>
+                  <p className="text-sm leading-relaxed" style={{ color: "#4A5A6A" }}>You offer both stock and custom builds. Set up at least one now. You can add the other anytime.</p>
+                </div>
+              )}
+
+              {form.offers_custom_builds && (
+                <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                  <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>Describe your custom builds</p>
+                  <p className="text-xs leading-relaxed mb-4" style={{ color: "#7A7A7A" }}>Tell buyers what you build to order: instrument types, a starting price, typical lead time, and how the process works. If you have photos of past custom work, add them here. Buyers want to see what you've built before they request a quote.</p>
+
+                  <Field label="Your custom build offering" hint="What you build to order, the options you offer, and how the process works.">
+                    <textarea
+                      rows={6}
+                      value={form.custom_build_description || ""}
+                      onChange={e => updateForm("custom_build_description", e.target.value)}
+                      placeholder="e.g. I build custom electric guitars and basses to order. Lead times are typically 4-8 months. Starting prices vary by spec. Reach out to start a conversation."
+                      className="w-full border px-3 py-2.5 text-sm focus:outline-none resize-none"
+                      style={{ borderColor: "#DEDBD6", backgroundColor: "#FFFFFF" }}
+                    />
+                  </Field>
+
+                  <div className="mt-5 sm:max-w-xs">
+                    <Field label="Typical lead time" hint="Shown on your storefront alongside your custom build offering.">
+                      <Input field="typical_build_time" value={form.typical_build_time} onChange={updateForm} placeholder="e.g. 4-8 months" />
+                    </Field>
+                  </div>
+
+                  <div className="mt-6">
+                    <CustomBuildExamples form={form} setForm={setForm} />
+                  </div>
+                </div>
+              )}
+
+              {form.offers_stock_builds && (
+                <div className="border p-5" style={{ borderColor: "#D8D4CC", backgroundColor: "#FFFFFF" }}>
+                  <p className="text-sm font-bold mb-1" style={{ color: "#1A1A1A" }}>List an instrument you have available</p>
+                  <p className="text-xs leading-relaxed mb-5" style={{ color: "#7A7A7A" }}>Add one instrument that's ready to sell. Include photos, specs, and a price. You can add more anytime from your dashboard. Your listing won't be public until your storefront is approved.</p>
+                  <ProductListingForm
+                    form={listingForm}
+                    setForm={setListingForm}
+                    uploadingImage={uploadingListingImage}
+                    onUploadImage={handleUploadListingImage}
+                    onRemoveImage={removeListingImage}
+                  />
+                </div>
+              )}
+
+              <div>
+                <button
+                  type="button"
+                  onClick={handleSaveBuild}
+                  disabled={!canSaveBuild}
+                  className="flex items-center gap-2 text-sm font-semibold px-7 py-3 text-white transition-all"
+                  style={{ backgroundColor: canSaveBuild ? NAVY : "#AAAAAA", letterSpacing: "0.01em" }}
+                >
+                  {savingBuild ? "Saving..." : <>{saveBuildLabel} <ArrowRight className="w-4 h-4" /></>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreen("ready")}
+                  className="block mt-4 text-sm font-medium underline"
+                  style={{ color: "#7A7A7A" }}
+                >
+                  Skip for now. I'll add a build later.
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* YOUR BUSINESS */}
           {screen === "business" && (
             <div className="space-y-6">
@@ -879,18 +1022,6 @@ export default function BuilderOnboarding() {
                   </Field>
                 </div>
               </div>
-
-              {/* Custom Build Examples - only if the builder offers custom builds */}
-              {form.offers_custom_builds && (
-                <div className="space-y-3">
-                  <div className="px-4 py-3 border-l-2" style={{ borderColor: NAVY, backgroundColor: "#F2F5FA" }}>
-                    <p className="text-xs leading-relaxed" style={{ color: "#4A5A6A" }}>
-                      <span className="font-semibold" style={{ color: NAVY }}>Heads up:</span> these are different from the photos you added in Part 1. Add examples of finished custom work here, if you have any yet. You can always add these later from your dashboard.
-                    </p>
-                  </div>
-                  <CustomBuildExamples form={form} setForm={setForm} />
-                </div>
-              )}
 
               {/* Notification preferences */}
               <SectionCard>
@@ -1070,6 +1201,7 @@ export default function BuilderOnboarding() {
           )}
 
           {/* ── NAV BUTTONS ── */}
+          {screen !== "build" && (<>
           <div className="flex items-center justify-between mt-12 pt-6" style={{ borderTop: "1px solid #E8E4DC" }}>
             {screenIdx > 0 ? (
               <button
@@ -1141,6 +1273,7 @@ export default function BuilderOnboarding() {
               Progress is saved automatically when you continue.
             </p>
           )}
+          </>)}
           </>)}
         </div>
       </div>
