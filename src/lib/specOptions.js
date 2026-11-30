@@ -18,6 +18,24 @@ export const INSTRUMENT_CATEGORIES = [
   "Other",
 ];
 
+/**
+ * Older records may still hold a previous category name. Filters run stored
+ * values through this so nothing saved under an old label goes missing.
+ */
+const LEGACY_CATEGORY_NAMES = {
+  "Electric Guitar": "Electric Guitars",
+  "Electric Bass": "Electric Bass Guitar",
+  "Electric Bass Guitars": "Electric Bass Guitar",
+  "Acoustic Guitars": "Acoustic Guitar",
+  "Acoustic Electric Bass": "Acoustic Bass Guitar",
+  "Acoustic Electric Bass Guitars": "Acoustic Bass Guitar",
+};
+
+export function normalizeInstrumentCategory(value) {
+  if (!value) return value;
+  return LEGACY_CATEGORY_NAMES[value] || value;
+}
+
 export const ACOUSTIC_SIDES_BACK = [
   "African Blackwood", "African Mahogany / Khaya", "American Cherry", "Black Limba / Korina",
   "Black Walnut", "Bocote", "Bubinga", "Chechen", "Claro Walnut", "Cocobolo",

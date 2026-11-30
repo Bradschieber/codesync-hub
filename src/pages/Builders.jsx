@@ -6,6 +6,7 @@ import { Search, Guitar, X, ChevronDown, User, MapPin, ArrowRight } from "lucide
 import FeaturedBuilders from "../components/builders/FeaturedBuilders";
 import BuilderCard from "../components/builders/BuilderCard";
 import BuildersMap from "../components/builders/BuildersMap";
+import { INSTRUMENT_CATEGORIES, normalizeInstrumentCategory } from "@/lib/specOptions";
 
 const NAVY = "#1B2B4B";
 const AMBER = "#9B1B30";
@@ -13,11 +14,7 @@ const PAGE_SIZE = 16;
 
 const INSTRUMENT_OPTIONS = [
   { label: "Instrument Type", value: "" },
-  { label: "Electric Guitar", value: "Electric Guitar" },
-  { label: "Acoustic Guitar", value: "Acoustic Guitar" },
-  { label: "Electric Bass", value: "Electric Bass" },
-  { label: "Acoustic Electric Bass", value: "Acoustic Electric Bass" },
-  { label: "Other", value: "Other" },
+  ...INSTRUMENT_CATEGORIES.map(c => ({ label: c, value: c })),
 ];
 
 const EXPERIENCE_OPTIONS = [
@@ -112,7 +109,7 @@ export default function Builders() {
 
   const filtered = useMemo(() => {
     return shuffled.filter(b => {
-      const rawTypes = (b.instrument_types_built || []).map(i => i.type);
+      const rawTypes = (b.instrument_types_built || []).map(i => normalizeInstrumentCategory(i.type));
       const instrumentLabels = (b.instrument_types_built || []).map(i =>
         i.type === "Other" && i.other_description ? i.other_description : i.type
       );

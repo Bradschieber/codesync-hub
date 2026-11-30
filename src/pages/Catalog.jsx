@@ -4,6 +4,7 @@ import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { Guitar, Search, ChevronDown, ChevronUp, X, ArrowRight, SlidersHorizontal } from "lucide-react";
 import { track } from "@/lib/analytics";
+import { normalizeInstrumentCategory } from "@/lib/specOptions";
 
 const NAVY = "#1B2B4B";
 
@@ -65,7 +66,7 @@ export default function Catalog() {
         p.name?.toLowerCase().includes(search.toLowerCase()) ||
         p.builder_name?.toLowerCase().includes(search.toLowerCase());
       const matchType = selectedTypes.length === 0 ||
-        selectedTypes.includes(p.specifications?.instrumentCategory);
+        selectedTypes.includes(normalizeInstrumentCategory(p.specifications?.instrumentCategory));
       const matchMin = !minPrice || p.price >= Number(minPrice);
       const matchMax = !maxPrice || p.price <= Number(maxPrice);
       const matchBuilder = !selectedBuilder || p.builder_name === selectedBuilder;
