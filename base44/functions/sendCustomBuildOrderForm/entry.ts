@@ -27,9 +27,10 @@ Deno.serve(async (req) => {
     const request = requests[0];
 
     // Mail only the account behind the form — never an address typed into the form
-    const buyer = form.buyer_id
-      ? await sb.entities.User.get(form.buyer_id).catch((e) => (e.status === 404 ? null : Promise.reject(e)))
-      : null;
+    const buyerUsers = form.buyer_id
+      ? await sb.entities.User.filter({ id: form.buyer_id })
+      : [];
+    const buyer = buyerUsers[0] || null;
     const buyerEmail = buyer?.email || null;
 
     // Generate PDF
