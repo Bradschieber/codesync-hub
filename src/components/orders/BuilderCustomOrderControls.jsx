@@ -41,8 +41,13 @@ export default function BuilderCustomOrderControls({ order, onOrderUpdated }) {
 
   async function handleMarkInProgress() {
     setUpdatingStatus(true);
-    await base44.entities.Order.update(order.id, { current_status: "build_in_progress", fulfillment_status: "build_in_progress" });
-    onOrderUpdated?.({ current_status: "build_in_progress" });
+    setResult(null);
+    const res = await base44.functions.invoke("updateOrderByBuilder", { order_id: order.id, action: "mark_build_in_progress" });
+    if (res.data?.success) {
+      onOrderUpdated?.({ current_status: "build_in_progress", fulfillment_status: "build_in_progress" });
+    } else {
+      setResult({ type: "error", msg: res.data?.error || "Could not update the build status." });
+    }
     setUpdatingStatus(false);
   }
 

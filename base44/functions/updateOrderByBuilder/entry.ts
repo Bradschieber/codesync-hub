@@ -6,8 +6,8 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { order_id, updates } = await req.json();
-    if (!order_id || !updates) return Response.json({ error: 'Missing order_id or updates' }, { status: 400 });
+    const { order_id, updates, action } = await req.json();
+    if (!order_id || (!updates && !action)) return Response.json({ error: 'Missing order_id or updates' }, { status: 400 });
 
     // Verify the caller is the builder for this order
     const profiles = await base44.asServiceRole.entities.UserProfile.filter({ user_id: user.id });
@@ -21,6 +21,18 @@ Deno.serve(async (req) => {
     const builderName = profile.business_name || profile.display_name;
     const isBuilder = order.builder_id === profile.id || order.items?.some(i => i.builder_name === builderName);
     if (!isBuilder) return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+    // Explicit build transitions — the only status change a builder may make.
+    if (action === 'mark_build_in_progress') {
+      if (order.current_status !== 'build_authorized') {
+        return Response.json({ error: `Build cannot be started from status: ${order.current_status}` }, { status: 400 });
+      }
+      const started = await base44.asServiceRole.entities.Order.update(order_id, {
+        current_status: 'build_in_progress',
+        fulfillment_status: 'build_in_progress',
+      });
+      return Response.json({ success: true, order: started });
+    }
 
     // Whitelist of fields builders are allowed to update
     const ALLOWED_FIELDS = [

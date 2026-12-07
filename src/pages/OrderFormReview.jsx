@@ -97,18 +97,17 @@ function RequestChangesModal({ form, user, onClose, onRequested }) {
 function DeclineModal({ form, user, onClose, onDeclined }) {
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
 
   async function handleDecline() {
     setSaving(true);
-    await base44.entities.CustomBuildOrderForm.update(form.id, {
-      status: "declined",
-      declined_at: new Date().toISOString(),
-      buyer_decline_reason: reason || undefined,
-    });
-    await base44.entities.CustomBuildRequest.update(form.custom_build_request_id, {
-      status: "order_form_declined_by_buyer",
-    });
+    setError(null);
+    const res = await base44.functions.invoke("declineCustomBuildOrderForm", { formId: form.id, reason });
     setSaving(false);
+    if (!res.data?.success) {
+      setError(res.data?.error || "Could not decline this order form.");
+      return;
+    }
     onDeclined?.();
     onClose();
   }
@@ -128,6 +127,7 @@ function DeclineModal({ form, user, onClose, onDeclined }) {
         <textarea rows={3} value={reason} onChange={e => setReason(e.target.value)}
           placeholder="Optional: let the builder know why you're declining..."
           className="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 resize-none mb-4" />
+        {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
         <div className="flex gap-3">
           <button onClick={onClose} className="flex-1 border border-stone-300 py-2.5 rounded-xl text-sm text-stone-600">Cancel</button>
           <button onClick={handleDecline} disabled={saving} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-500 disabled:opacity-50">

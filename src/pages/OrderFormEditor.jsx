@@ -251,14 +251,18 @@ export default function OrderFormEditor() {
     setSaving(true);
     setResult(null);
     const payload = await buildPayload("draft");
-    let saved;
     if (savedFormId) {
-      saved = await base44.entities.CustomBuildOrderForm.update(savedFormId, payload);
+      const res = await base44.functions.invoke("updateCustomBuildOrderForm", { formId: savedFormId, updates: payload });
+      setSaving(false);
+      if (!res.data?.success) {
+        setResult({ type: "error", msg: res.data?.error || "Could not save this order form." });
+        return;
+      }
     } else {
-      saved = await base44.entities.CustomBuildOrderForm.create(payload);
+      const saved = await base44.entities.CustomBuildOrderForm.create(payload);
       setSavedFormId(saved.id);
+      setSaving(false);
     }
-    setSaving(false);
     setResult({ type: "success", msg: "Draft saved. The buyer cannot see this yet." });
   }
 
@@ -274,7 +278,12 @@ export default function OrderFormEditor() {
     payload.builder_confirmed_at = new Date().toISOString();
     let fId = savedFormId;
     if (fId) {
-      await base44.entities.CustomBuildOrderForm.update(fId, payload);
+      const saveRes = await base44.functions.invoke("updateCustomBuildOrderForm", { formId: fId, updates: payload });
+      if (!saveRes.data?.success) {
+        setResult({ type: "error", msg: saveRes.data?.error || "Could not save this order form." });
+        setSending(false);
+        return;
+      }
     } else {
       const saved = await base44.entities.CustomBuildOrderForm.create(payload);
       fId = saved.id;

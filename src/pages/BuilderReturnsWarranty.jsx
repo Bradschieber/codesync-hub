@@ -50,12 +50,20 @@ export default function BuilderReturnsWarranty() {
   }
 
   async function updateReturn(id, data) {
-    await base44.entities.Return.update(id, data);
+    const res = await base44.functions.invoke("updateReturn", { return_id: id, updates: data });
+    if (!res.data?.success) {
+      window.alert(res.data?.error || "Could not update this return.");
+      return;
+    }
     setReturns(prev => prev.map(r => r.id === id ? { ...r, ...data } : r));
   }
 
   async function updateClaim(id, data) {
-    await base44.entities.WarrantyClaim.update(id, data);
+    const res = await base44.functions.invoke("updateWarrantyClaim", { claim_id: id, updates: data });
+    if (!res.data?.success) {
+      window.alert(res.data?.error || "Could not update this warranty claim.");
+      return;
+    }
     setClaims(prev => prev.map(c => c.id === id ? { ...c, ...data } : c));
   }
 
