@@ -61,17 +61,32 @@ export async function builderOwedForOrder(base44, order) {
 }
 
 /**
- * Refuses a transfer when the instruction already succeeded or is in flight, or
+ * Evidence that an instruction has already been paid. The status alone is not
+ * enough: the old double-payout bug reset a succeeded instruction back to an open
+ * status, so a transfer id or release date also proves the money went out.
+ */
+export function wasPaid(ti) {
+  return ti.status === 'succeeded' || !!ti.stripe_transfer_id || !!ti.actual_release_date;
+}
+
+/**
+ * Refuses a transfer when the instruction already went out or is in flight, or
  * when paying it would take the builder's total for this order above what they
  * are owed. Every payout path must pass through this.
  */
 export async function assertPayoutAllowed(base44, order, ti) {
   if (!ti) throw new PayoutError('no_instruction', 'There is no transfer instruction to pay.');
-  if (ti.status === 'succeeded') {
-    throw new PayoutError('already_paid', 'This transfer already succeeded — the builder has already been paid for it.');
+  if (wasPaid(ti)) {
+    throw new PayoutError('already_paid', 'This transfer already went out — the builder has already been paid for it.');
   }
   if (ti.status === 'transfer_initiated') {
     throw new PayoutError('in_flight', 'This transfer is already on its way to Stripe.');
+  }
+  if (ti.type === 'deposit_release' && order.deposit_payout_released) {
+    throw new PayoutError('already_paid', 'The deposit for this order has already been paid out.');
+  }
+  if (ti.type === 'final_payout' && order.final_payout_released) {
+    throw new PayoutError('already_paid', 'The final payout for this order has already been released.');
   }
 
   const amount = round2(ti.transfer_amount_net);
@@ -80,7 +95,7 @@ export async function assertPayoutAllowed(base44, order, ti) {
   const all = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
   const alreadyPaid = round2(
     all
-      .filter(t => t.status === 'succeeded' && t.id !== ti.id)
+      .filter(t => t.id !== ti.id && wasPaid(t))
       .reduce((sum, t) => sum + (Number(t.transfer_amount_net) || 0), 0)
   );
   const owed = await builderOwedForOrder(base44, order);

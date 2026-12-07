@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
-import { OPEN_TI_STATUSES, PayoutError, assertPayoutAllowed, executeTransfer } from '../../shared/payouts.js';
+import { OPEN_TI_STATUSES, PayoutError, assertPayoutAllowed, executeTransfer, wasPaid } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
     // order total, and a deposit that already went out is never touched.
     const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
     const outstanding = tiList
-      .filter(t => t.type === 'final_payout' && OPEN_TI_STATUSES.includes(t.status))
+      .filter(t => t.type === 'final_payout' && OPEN_TI_STATUSES.includes(t.status) && !wasPaid(t))
       .sort((a, b) => new Date(a.created_date) - new Date(b.created_date))[0];
 
     if (!outstanding) {
