@@ -1,0 +1,192 @@
+/**
+ * Shared payout rules for Stringed Collective.
+ *
+ * One platform fee calculation (5% of the item amount, never of tax or shipping),
+ * one builder-net calculation, and the per-order guards that stop a builder from
+ * being paid twice for the same order.
+ */
+
+export const PLATFORM_FEE_PERCENT = 0.05;
+
+// A transfer instruction in one of these states still has money to move.
+// 'succeeded' and 'transfer_initiated' are never paid again.
+export const OPEN_TI_STATUSES = ['created', 'ready_for_transfer', 'pending_hold_resolution', 'pending_admin_approval'];
+
+export function round2(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+/** Platform fee: 5% of the item amount, never of tax or shipping. */
+export function computePlatformFee(itemAmountExclTax) {
+  return round2((Number(itemAmountExclTax) || 0) * PLATFORM_FEE_PERCENT);
+}
+
+/** Estimated card processing fee (2.9% + 30¢), used until Stripe reports the real fee. */
+export function estimateStripeFee(amount) {
+  return round2((Number(amount) || 0) * 0.029 + 0.3);
+}
+
+/** What the builder keeps: item amount minus platform fee, tax and card fee. */
+export function computeBuilderNet({ gross, platformFee, tax = 0, stripeFee = 0 }) {
+  return round2((Number(gross) || 0) - (Number(platformFee) || 0) - (Number(tax) || 0) - (Number(stripeFee) || 0));
+}
+
+export class PayoutError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/**
+ * The most this order may ever pay the builder, however many transfers it takes.
+ * Succeeded Payment records (written by the payment webhooks with the real Stripe
+ * fees) are the source of truth; the order's expected net is the fallback.
+ */
+export async function builderOwedForOrder(base44, order) {
+  const payments = await base44.asServiceRole.entities.Payment.filter({ order_id: order.id, status: 'succeeded' });
+  if (payments.length) {
+    return round2(payments.reduce((sum, p) => sum + (Number(p.net_for_builder) || 0), 0));
+  }
+  if (order.builder_net_payout_expected !== undefined && order.builder_net_payout_expected !== null) {
+    return round2(order.builder_net_payout_expected);
+  }
+  const gross = Number(order.total_gross_amount || order.total_amount || 0);
+  return computeBuilderNet({
+    gross,
+    platformFee: order.platform_fee_amount ?? computePlatformFee(order.subtotal_amount ?? gross),
+    tax: order.tax_amount || 0,
+    stripeFee: order.stripe_fee_amount || 0,
+  });
+}
+
+/**
+ * Refuses a transfer when the instruction already succeeded or is in flight, or
+ * when paying it would take the builder's total for this order above what they
+ * are owed. Every payout path must pass through this.
+ */
+export async function assertPayoutAllowed(base44, order, ti) {
+  if (!ti) throw new PayoutError('no_instruction', 'There is no transfer instruction to pay.');
+  if (ti.status === 'succeeded') {
+    throw new PayoutError('already_paid', 'This transfer already succeeded — the builder has already been paid for it.');
+  }
+  if (ti.status === 'transfer_initiated') {
+    throw new PayoutError('in_flight', 'This transfer is already on its way to Stripe.');
+  }
+
+  const amount = round2(ti.transfer_amount_net);
+  if (amount <= 0) throw new PayoutError('invalid_amount', 'Transfer amount must be greater than zero.');
+
+  const all = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
+  const alreadyPaid = round2(
+    all
+      .filter(t => t.status === 'succeeded' && t.id !== ti.id)
+      .reduce((sum, t) => sum + (Number(t.transfer_amount_net) || 0), 0)
+  );
+  const owed = await builderOwedForOrder(base44, order);
+
+  if (round2(alreadyPaid + amount) > round2(owed) + 0.01) {
+    throw new PayoutError(
+      'exceeds_owed',
+      `This transfer would pay $${round2(alreadyPaid + amount).toFixed(2)} for an order that owes the builder $${owed.toFixed(2)}.`
+    );
+  }
+
+  return { amount, alreadyPaid, owed };
+}
+
+/**
+ * Sends one transfer to the builder and records it. Both the admin payout release
+ * and the direct instruction processor use this, so the two can never diverge.
+ */
+export async function executeTransfer({ base44, stripe, order, ti, user }) {
+  if (!ti.stripe_account_id_destination) {
+    throw new PayoutError('no_destination', 'No Stripe destination account set on this transfer instruction.');
+  }
+  const amount = round2(ti.transfer_amount_net);
+
+  await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+    status: 'transfer_initiated',
+    admin_user_id: user.id,
+  });
+
+  let stripeTransfer;
+  try {
+    stripeTransfer = await stripe.transfers.create({
+      amount: Math.round(amount * 100),
+      currency: 'usd',
+      destination: ti.stripe_account_id_destination,
+      metadata: {
+        transfer_instruction_id: ti.id,
+        order_id: order.id,
+        builder_id: order.builder_id,
+        platform: 'stringed_collective',
+      },
+    });
+  } catch (stripeError) {
+    await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+      status: 'failed',
+      failure_reason: stripeError.message,
+    });
+    await base44.asServiceRole.entities.Order.update(order.id, { payout_status: 'payout_failed' });
+    await base44.asServiceRole.entities.AuditLog.create({
+      event_type: 'TRANSFER_FAILED',
+      entity_type: 'TransferInstruction',
+      entity_id: ti.id,
+      order_id: order.id,
+      actor_user_id: user.id,
+      actor_role: 'admin',
+      details_json: { error: stripeError.message },
+    });
+    throw new PayoutError('stripe_failed', 'Stripe transfer failed: ' + stripeError.message);
+  }
+
+  await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+    status: 'succeeded',
+    stripe_transfer_id: stripeTransfer.id,
+    actual_release_date: new Date().toISOString(),
+  });
+
+  // Only the final payout completes the order. Paying a deposit must never mark
+  // the order as fully released.
+  await base44.asServiceRole.entities.Order.update(
+    order.id,
+    ti.type === 'final_payout'
+      ? { payout_status: 'fully_released', final_payout_released: true }
+      : { deposit_payout_released: true }
+  );
+
+  // First-sale protection: mark the builder as having completed their first payout
+  if (ti.builder_id) {
+    const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: ti.builder_id });
+    if (builderProfiles.length && !builderProfiles[0].is_first_sale_completed) {
+      await base44.asServiceRole.entities.UserProfile.update(ti.builder_id, {
+        is_first_sale_completed: true,
+        last_successful_sale_date: new Date().toISOString().split('T')[0],
+      });
+    }
+  }
+
+  await base44.asServiceRole.entities.AuditLog.create({
+    event_type: 'TRANSFER_SUCCEEDED',
+    entity_type: 'TransferInstruction',
+    entity_id: ti.id,
+    order_id: order.id,
+    actor_user_id: user.id,
+    actor_role: 'admin',
+    details_json: {
+      stripe_transfer_id: stripeTransfer.id,
+      amount,
+      transfer_type: ti.type,
+      destination: ti.stripe_account_id_destination,
+    },
+  });
+
+  await base44.asServiceRole.functions.invoke('sendOrderNotification', {
+    eventType: 'PAYOUT_RELEASED',
+    orderId: order.id,
+    extra: { amount },
+  }).catch(e => console.error('Notification error:', e.message));
+
+  return { stripeTransferId: stripeTransfer.id, amountTransferred: amount, transferType: ti.type };
+}

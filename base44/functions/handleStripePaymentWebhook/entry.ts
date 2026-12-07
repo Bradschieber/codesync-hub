@@ -154,10 +154,13 @@ Deno.serve(async (req) => {
             stripe_transfer_id: transfer.id,
             actual_release_date: new Date().toISOString(),
           });
-          await base44.asServiceRole.entities.Order.update(ti.order_id, {
-            payout_status: 'fully_released',
-            current_status: 'delivered',
-          });
+          // A deposit transfer does not complete the order.
+          await base44.asServiceRole.entities.Order.update(
+            ti.order_id,
+            ti.type === 'final_payout'
+              ? { payout_status: 'fully_released', final_payout_released: true }
+              : { deposit_payout_released: true }
+          );
 
           // First-sale protection: mark builder as having completed their first payout
           if (ti.builder_id) {

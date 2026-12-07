@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
+import { computeBuilderNet, computePlatformFee, round2 } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
@@ -61,9 +62,9 @@ Deno.serve(async (req) => {
     // (retained by the platform for remittance) and the card processing fee. This is
     // what the destination charge already paid the builder at charge time.
     const depositTax = order.tax_amount_deposit || 0;
-    const depositBase = paidAmount - depositTax;
-    const platformFee = Math.round(depositBase * 0.05 * 100) / 100;
-    const builderNet = Math.round((depositBase - platformFee - actualStripeFee) * 100) / 100;
+    const depositBase = round2(paidAmount - depositTax);
+    const platformFee = computePlatformFee(depositBase);
+    const builderNet = computeBuilderNet({ gross: depositBase, platformFee, stripeFee: actualStripeFee });
 
     if (paymentType === 'custom_build_deposit') {
       // First-sale protection: use builder-level flag, not order-type-specific flag
@@ -84,6 +85,10 @@ Deno.serve(async (req) => {
         deposit_builder_net: builderNet,
         stripe_charge_id: stripeChargeId,
         fulfillment_status: 'deposit_paid',
+        // Custom orders carry their real Stripe fee too, accumulated across payments.
+        stripe_fee_amount: round2((order.stripe_fee_amount || 0) + actualStripeFee),
+        platform_fee_amount: round2((order.platform_fee_amount || 0) + platformFee),
+        builder_net_payout_expected: round2((order.builder_net_payout_expected || 0) + builderNet),
       });
 
       await base44.asServiceRole.entities.Payment.create({
@@ -107,7 +112,7 @@ Deno.serve(async (req) => {
         builder_id: order.builder_id,
         stripe_account_id_destination: order.stripe_account_id_destination,
         type: 'deposit_release',
-        transfer_amount_gross: paidAmount,
+        transfer_amount_gross: depositBase,
         platform_fee_amount: platformFee,
         stripe_fee_amount: actualStripeFee,
         transfer_amount_net: builderNet,
@@ -149,9 +154,9 @@ Deno.serve(async (req) => {
       const builderFinal = builderProfilesFinal[0] || {};
       const isFirstSaleFinal = !builderFinal.is_first_sale_completed;
 
-      const finalBalance = order.final_balance_amount || paidAmount;
-      const finalPlatformFee = Math.round(finalBalance * 0.05 * 100) / 100;
-      const finalBuilderNet = finalBalance - finalPlatformFee - actualStripeFee;
+      const finalBalance = round2(order.final_balance_amount || paidAmount);
+      const finalPlatformFee = computePlatformFee(finalBalance);
+      const finalBuilderNet = computeBuilderNet({ gross: finalBalance, platformFee: finalPlatformFee, stripeFee: actualStripeFee });
 
       // TI starts as 'created' — becomes ready_for_transfer after shipment verified
       // If first-sale protection is still active, it will be held after shipment verification too
@@ -166,6 +171,10 @@ Deno.serve(async (req) => {
         stripe_final_charge_id: stripeChargeId,
         fulfillment_status: 'build_complete',
         is_first_transaction: isFirstSaleFinal,
+        // Order-level totals across both payments, with the real Stripe fees.
+        stripe_fee_amount: round2((order.stripe_fee_amount || 0) + actualStripeFee),
+        platform_fee_amount: round2((order.platform_fee_amount || 0) + finalPlatformFee),
+        builder_net_payout_expected: round2((order.builder_net_payout_expected || 0) + finalBuilderNet),
       });
 
       await base44.asServiceRole.entities.Payment.create({
@@ -191,7 +200,7 @@ Deno.serve(async (req) => {
         builder_id: order.builder_id,
         stripe_account_id_destination: order.stripe_account_id_destination,
         type: 'final_payout',
-        transfer_amount_gross: paidAmount,
+        transfer_amount_gross: finalBalance,
         platform_fee_amount: finalPlatformFee,
         stripe_fee_amount: actualStripeFee,
         transfer_amount_net: finalBuilderNet,

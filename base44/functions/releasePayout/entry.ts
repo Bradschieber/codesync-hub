@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
+import { OPEN_TI_STATUSES, PayoutError, assertPayoutAllowed, executeTransfer } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
@@ -70,45 +71,37 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'A verified tracking number is required before releasing payout' }, { status: 400 });
     }
 
-    // Calculate payout amounts
-    const grossAmount = order.total_gross_amount || order.total_amount || 0;
-    const platformFee = order.platform_fee_amount || Math.round(grossAmount * (order.platform_fee_percent || 0.05) * 100) / 100;
-    const stripeFee = order.stripe_fee_amount || 0;
-    const builderNet = order.builder_net_payout_expected || Math.round((grossAmount - platformFee - stripeFee) * 100) / 100;
+    // The only thing left to pay is the outstanding final payout. Its net was
+    // calculated when the payment was recorded — it is never recomputed from the
+    // order total, and a deposit that already went out is never touched.
+    const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
+    const outstanding = tiList
+      .filter(t => t.type === 'final_payout' && OPEN_TI_STATUSES.includes(t.status))
+      .sort((a, b) => new Date(a.created_date) - new Date(b.created_date))[0];
 
-    if (builderNet <= 0) {
-      return Response.json({ error: 'Builder net payout amount must be greater than zero' }, { status: 400 });
+    if (!outstanding) {
+      return Response.json({
+        error: 'There is no outstanding final payout for this order — the builder has already been paid everything owed.',
+        error_code: 'nothing_outstanding',
+      }, { status: 400 });
     }
 
-    // Find or create TransferInstruction
-    let ti = null;
-    const existingTIs = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
-    if (existingTIs.length) {
-      ti = existingTIs[0];
-      await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-        status: 'ready_for_transfer',
-        stripe_account_id_destination: builderProfile.stripe_account_id,
-        transfer_amount_gross: grossAmount,
-        platform_fee_amount: platformFee,
-        stripe_fee_amount: stripeFee,
-        transfer_amount_net: builderNet,
-        admin_notes: adminNotes,
-        admin_user_id: user.id,
-      });
-    } else {
-      ti = await base44.asServiceRole.entities.TransferInstruction.create({
-        order_id: order.id,
-        builder_id: order.builder_id,
-        stripe_account_id_destination: builderProfile.stripe_account_id,
-        type: 'final_payout',
-        transfer_amount_gross: grossAmount,
-        platform_fee_amount: platformFee,
-        stripe_fee_amount: stripeFee,
-        transfer_amount_net: builderNet,
-        status: 'ready_for_transfer',
-        admin_user_id: user.id,
-      });
+    try {
+      await assertPayoutAllowed(base44, order, outstanding);
+    } catch (guardError) {
+      if (guardError instanceof PayoutError) {
+        return Response.json({ error: guardError.message, error_code: guardError.code }, { status: 400 });
+      }
+      throw guardError;
     }
+
+    const destination = outstanding.stripe_account_id_destination || builderProfile.stripe_account_id;
+    await base44.asServiceRole.entities.TransferInstruction.update(outstanding.id, {
+      status: 'ready_for_transfer',
+      stripe_account_id_destination: destination,
+      admin_notes: adminNotes,
+      admin_user_id: user.id,
+    });
 
     // Resolve any active holds
     const holds = await base44.asServiceRole.entities.PayoutHold.filter({ order_id: order.id, status: 'active' });
@@ -123,10 +116,8 @@ Deno.serve(async (req) => {
     }
 
     // If this is a test order with no real Stripe charge, skip the actual transfer
-    const hasRealCharge = !!order.stripe_charge_id;
-
-    if (!hasRealCharge) {
-      await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+    if (!order.stripe_charge_id) {
+      await base44.asServiceRole.entities.TransferInstruction.update(outstanding.id, {
         status: 'succeeded',
         actual_release_date: new Date().toISOString(),
         admin_notes: `Manual release (no real Stripe charge on order): ${adminNotes || ''}`,
@@ -134,10 +125,7 @@ Deno.serve(async (req) => {
       await base44.asServiceRole.entities.Order.update(order.id, {
         payout_status: 'fully_released',
         final_payout_released: true,
-        platform_fee_amount: platformFee,
-        stripe_fee_amount: stripeFee,
-        builder_net_payout_expected: builderNet,
-        stripe_account_id_destination: builderProfile.stripe_account_id,
+        stripe_account_id_destination: destination,
       });
 
       if (!builderProfile.is_first_sale_completed) {
@@ -154,87 +142,37 @@ Deno.serve(async (req) => {
         order_id: order.id,
         actor_user_id: user.id,
         actor_role: 'admin',
-        details_json: { amount: builderNet, skip_stripe: true, reason: 'no_real_charge', admin_notes: adminNotes },
-      });
-
-      return Response.json({ success: true, message: 'Payout released (manual — no Stripe transfer, no real charge on order).', amount: builderNet });
-    }
-
-    // Single payout: the funds have been held on the platform since the charge, and
-    // this is the one transfer that pays the builder.
-    await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-      status: 'transfer_initiated',
-    });
-
-    const transferAmountCents = Math.round(builderNet * 100);
-    let stripeTransfer;
-    try {
-      stripeTransfer = await stripe.transfers.create({
-        amount: transferAmountCents,
-        currency: 'usd',
-        destination: builderProfile.stripe_account_id,
-        metadata: {
-          transfer_instruction_id: ti.id,
-          order_id: order.id,
-          builder_id: order.builder_id,
-          platform: 'stringed_collective',
+        details_json: {
+          amount: outstanding.transfer_amount_net,
+          transfer_instruction_id: outstanding.id,
+          skip_stripe: true,
+          reason: 'no_real_charge',
+          admin_notes: adminNotes,
         },
       });
-    } catch (stripeError) {
-      await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-        status: 'failed',
-        failure_reason: stripeError.message,
-      });
-      await base44.asServiceRole.entities.Order.update(order.id, { payout_status: 'payout_failed' });
-      await base44.asServiceRole.entities.AuditLog.create({
-        event_type: 'TRANSFER_FAILED',
-        entity_type: 'TransferInstruction',
-        entity_id: ti.id,
-        order_id: order.id,
-        actor_user_id: user.id,
-        actor_role: 'admin',
-        details_json: { error: stripeError.message },
-      });
-      return Response.json({ error: 'Stripe transfer failed: ' + stripeError.message }, { status: 500 });
-    }
 
-    await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-      status: 'succeeded',
-      stripe_transfer_id: stripeTransfer.id,
-      actual_release_date: new Date().toISOString(),
-    });
-
-    await base44.asServiceRole.entities.Order.update(order.id, {
-      payout_status: 'fully_released',
-      final_payout_released: true,
-      platform_fee_amount: platformFee,
-      stripe_fee_amount: stripeFee,
-      builder_net_payout_expected: builderNet,
-      stripe_account_id_destination: builderProfile.stripe_account_id,
-    });
-
-    if (!builderProfile.is_first_sale_completed) {
-      await base44.asServiceRole.entities.UserProfile.update(builderProfile.id, {
-        is_first_sale_completed: true,
-        last_successful_sale_date: new Date().toISOString().split('T')[0],
+      return Response.json({
+        success: true,
+        message: 'Payout released (manual — no Stripe transfer, no real charge on order).',
+        amount: outstanding.transfer_amount_net,
       });
     }
 
-    await base44.asServiceRole.entities.AuditLog.create({
-      event_type: 'TRANSFER_SUCCEEDED',
-      entity_type: 'TransferInstruction',
-      entity_id: ti.id,
-      order_id: order.id,
-      actor_user_id: user.id,
-      actor_role: 'admin',
-      details_json: {
-        stripe_transfer_id: stripeTransfer.id,
-        amount: builderNet,
-        destination: builderProfile.stripe_account_id,
-      },
-    });
-
-    return Response.json({ success: true, stripeTransferId: stripeTransfer.id, amountTransferred: builderNet });
+    try {
+      const result = await executeTransfer({
+        base44,
+        stripe,
+        order,
+        ti: { ...outstanding, status: 'ready_for_transfer', stripe_account_id_destination: destination },
+        user,
+      });
+      return Response.json({ success: true, ...result });
+    } catch (transferError) {
+      if (transferError instanceof PayoutError) {
+        return Response.json({ error: transferError.message, error_code: transferError.code }, { status: 400 });
+      }
+      throw transferError;
+    }
 
   } catch (error) {
     console.error('releasePayout error:', error);

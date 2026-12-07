@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
+import { computePlatformFee } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
@@ -77,7 +78,7 @@ Deno.serve(async (req) => {
 
     const finalCents = Math.round(finalBalance * 100);
     const totalFinalCents = finalCents + taxAmountCents;
-    const platformFeeCents = Math.round(finalCents * 0.05);
+    const platformFeeCents = Math.round(computePlatformFee(finalCents / 100) * 100);
     const stripeFeeCents = estimateStripeFee(totalFinalCents);
     // Funds stay on the platform until the payout is released; the builder is paid
     // by a single transfer then. Tax is retained by the platform for remittance.

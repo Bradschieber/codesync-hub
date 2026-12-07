@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { OPEN_TI_STATUSES } from '../../shared/payouts.js';
 
 Deno.serve(async (req) => {
   try {
@@ -31,6 +32,8 @@ Deno.serve(async (req) => {
       // Update TransferInstruction status
       const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
       for (const ti of tiList) {
+        // Never reset a transfer that already went out (e.g. the deposit).
+        if (!OPEN_TI_STATUSES.includes(ti.status)) continue;
         await base44.asServiceRole.entities.TransferInstruction.update(ti.id, { status: 'created' });
       }
 
@@ -65,6 +68,8 @@ Deno.serve(async (req) => {
     // Update TransferInstruction
     const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
     for (const ti of tiList) {
+      // Only open instructions move. A deposit that already succeeded stays paid.
+      if (!OPEN_TI_STATUSES.includes(ti.status)) continue;
       await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
         status: newTiStatus,
         admin_notes: adminNotes,

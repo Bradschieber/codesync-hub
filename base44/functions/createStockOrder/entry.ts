@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { calculateTaxForAddress, TaxCalculationError } from '../../shared/stripeTax.js';
+import { computeBuilderNet, computePlatformFee } from '../../shared/payouts.js';
 
 const SHIPPO_API_KEY = Deno.env.get('SHIPPO_API_KEY');
 
@@ -134,11 +135,16 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'This order has no valid amount.' }, { status: 400 });
     }
 
-    // Platform fee (5%) applies to the item subtotal ONLY — never to tax.
-    const platformFee = round2(subtotal * 0.05);
+    // Platform fee (5%) applies to the item subtotal ONLY — never to tax or shipping.
+    const platformFee = computePlatformFee(subtotal);
     const stripeFeeEstimated = estimateStripeFee(grossAmountCents) / 100;
     // Tax is retained by the platform for remittance; the card fee is deducted too.
-    const builderNet = round2(grossAmount - platformFee - tax.tax_amount - stripeFeeEstimated);
+    const builderNet = computeBuilderNet({
+      gross: grossAmount,
+      platformFee,
+      tax: tax.tax_amount,
+      stripeFee: stripeFeeEstimated,
+    });
 
     const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: primaryProduct.builder_id });
     if (!builderProfiles.length) {
