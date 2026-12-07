@@ -22,11 +22,27 @@ Deno.serve(async (req) => {
     if (!orders.length) return Response.json({ error: 'Order not found' }, { status: 404 });
     const order = orders[0];
 
+    // Only the buyer on the order (or an admin) may pay for it
+    if (order.user_id !== user.id && user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden: this order does not belong to you' }, { status: 403 });
+    }
+
     if (order.order_type !== 'stock') {
       return Response.json({ error: 'This endpoint only handles stock build orders' }, { status: 400 });
     }
     if (order.current_status !== 'pending_payment') {
       return Response.json({ error: 'Order is not in pending_payment state' }, { status: 400 });
+    }
+
+    // The charged amount is the order total the server computed at checkout.
+    // Verify the stored breakdown adds up so a stale or tampered order is never charged.
+    const storedTotalCents = Math.round((order.total_gross_amount || 0) * 100);
+    const storedPartsCents = Math.round(
+      ((order.subtotal_amount || 0) + (order.shipping_amount || 0) + (order.tax_amount || 0)) * 100
+    );
+    if (storedTotalCents <= 0) return Response.json({ error: 'Order has no valid amount' }, { status: 400 });
+    if (Math.abs(storedPartsCents - storedTotalCents) > 1) {
+      return Response.json({ error: 'Order totals are inconsistent. Please restart checkout.' }, { status: 400 });
     }
 
     // Fetch builder profile
@@ -46,8 +62,7 @@ Deno.serve(async (req) => {
     // Platform fee (5%) applies to the item subtotal ONLY — never to tax.
     const subtotalCents = Math.round((order.subtotal_amount || 0) * 100);
     const taxCents = Math.round((order.tax_amount || 0) * 100);
-    const grossAmountCents = Math.round((order.total_gross_amount || 0) * 100);
-    if (grossAmountCents <= 0) return Response.json({ error: 'Order has no valid amount' }, { status: 400 });
+    const grossAmountCents = storedTotalCents;
 
     const platformFeeCents = Math.round(subtotalCents * 0.05);
     const stripeFeeCents = estimateStripeFee(grossAmountCents);

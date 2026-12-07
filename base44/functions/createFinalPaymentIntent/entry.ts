@@ -20,6 +20,11 @@ Deno.serve(async (req) => {
     if (!orders.length) return Response.json({ error: 'Order not found' }, { status: 404 });
     const order = orders[0];
 
+    // Only the buyer on the order (or an admin) may pay the final balance
+    if (order.user_id !== user.id && user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden: this order does not belong to you' }, { status: 403 });
+    }
+
     if (order.order_type !== 'custom') {
       return Response.json({ error: 'This endpoint only handles custom build orders' }, { status: 400 });
     }

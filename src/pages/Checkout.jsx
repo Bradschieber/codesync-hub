@@ -127,6 +127,7 @@ export default function Checkout() {
   const [taxBreakdown, setTaxBreakdown] = useState(null);
   const [taxError, setTaxError] = useState("");
   const [calcingTax, setCalcingTax] = useState(false);
+  const [orderError, setOrderError] = useState("");
 
   const [shippingAddress, setShippingAddress] = useState({
     name: "",
@@ -234,80 +235,62 @@ export default function Checkout() {
     }
 
     setCreating(true);
+    setOrderError("");
 
-    const subtotal = cartItems.reduce((sum, item) => {
-      const p = products[item.product_id];
-      return sum + (p?.price || 0) * (item.quantity || 1);
-    }, 0);
+    try {
+      // The server prices the order from current listing prices, re-validates the
+      // selected shipping rate and recalculates tax. Amounts shown here are for
+      // display only and are never sent as totals.
+      const res = await base44.functions.invoke("createStockOrder", {
+        items: cartItems.map(item => ({
+          product_id: item.product_id,
+          quantity: item.quantity || 1,
+        })),
+        shipping_address: {
+          name: shippingAddress.name,
+          line1: shippingAddress.address,
+          city: shippingAddress.city,
+          state: shippingAddress.state,
+          postal_code: shippingAddress.zip,
+          country: shippingAddress.country || "US",
+        },
+        shippo_rate_object_id: shippingRate.shippo_rate_object_id || null,
+      });
 
-    const shippingCost = shippingRate?.amount || 0;
-    const total = subtotal + shippingCost + taxAmount;
+      const newOrder = res.data?.order;
+      if (!newOrder?.id) throw new Error("Order could not be created");
 
-    // Get builder info from first item
-    const firstProduct = products[cartItems[0]?.product_id];
+      setOrder(newOrder);
 
-    const newOrder = await base44.entities.Order.create({
-      user_id: user.id,
-      buyer_email: user.email,
-      buyer_name: shippingAddress.name || user.full_name,
-      builder_id: firstProduct?.builder_id,
-      builder_name: firstProduct?.builder_name,
-      order_type: "stock",
-      current_status: "pending_payment",
-      subtotal_amount: subtotal,
-      shipping_amount: shippingCost,
-      shipping_carrier: shippingRate.carrier,
-      shipping_service: shippingRate.service,
-      shipping_estimated_days: shippingRate.estimated_days,
-      shippo_rate_object_id: shippingRate.shippo_rate_object_id,
-      tax_provider: "stripe_tax",
-      tax_amount: taxAmount,
-      tax_amount_item: taxBreakdown?.item || 0,
-      tax_amount_shipping: taxBreakdown?.shipping || 0,
-      tax_jurisdiction_state: shippingAddress.state,
-      tax_jurisdiction_country: (shippingAddress.country || "US").toUpperCase(),
-      stripe_tax_calculation_id: taxCalculationId,
-      total_gross_amount: total,
-      total_amount: total,
-      shipping_address: {
-        name: shippingAddress.name,
-        line1: shippingAddress.address,
-        city: shippingAddress.city,
-        state: shippingAddress.state,
-        postal_code: shippingAddress.zip,
-        country: shippingAddress.country,
-      },
-      items: cartItems.map(item => ({
-        product_id: item.product_id,
-        product_name: products[item.product_id]?.name,
-        quantity: item.quantity || 1,
-        price: products[item.product_id]?.price,
-      })),
-    });
-
-    setOrder(newOrder);
-    setCreating(false);
-
-    // Log legal acceptance at the point of order submission (consent captured
-    // regardless of whether the subsequent payment succeeds or fails)
-    logLegalAcceptance(base44, {
-      user,
-      agreementType: "stock_build_checkout",
-      checkboxLabels: [
-        "I agree to the Terms of Use.",
-        "I agree to the Privacy Policy.",
-        "I agree to the Buyer Terms.",
-      ],
-      documentUrls: [LEGAL_URLS.terms_of_use, LEGAL_URLS.privacy_policy, LEGAL_URLS.buyer_terms],
-      versions: {
-        terms_of_use: LEGAL_VERSIONS.terms_of_use,
-        privacy_policy: LEGAL_VERSIONS.privacy_policy,
-        buyer_terms: LEGAL_VERSIONS.buyer_terms,
-      },
-      sourceScreen: "Checkout",
-      orderId: newOrder.id,
-      sourceFlow: "checkout",
-    }).catch(() => {});
+      // Log legal acceptance at the point of order submission (consent captured
+      // regardless of whether the subsequent payment succeeds or fails)
+      logLegalAcceptance(base44, {
+        user,
+        agreementType: "stock_build_checkout",
+        checkboxLabels: [
+          "I agree to the Terms of Use.",
+          "I agree to the Privacy Policy.",
+          "I agree to the Buyer Terms.",
+        ],
+        documentUrls: [LEGAL_URLS.terms_of_use, LEGAL_URLS.privacy_policy, LEGAL_URLS.buyer_terms],
+        versions: {
+          terms_of_use: LEGAL_VERSIONS.terms_of_use,
+          privacy_policy: LEGAL_VERSIONS.privacy_policy,
+          buyer_terms: LEGAL_VERSIONS.buyer_terms,
+        },
+        sourceScreen: "Checkout",
+        orderId: newOrder.id,
+        sourceFlow: "checkout",
+      }).catch(() => {});
+    } catch (err) {
+      setOrderError(
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        "We couldn't prepare your order. Please try again."
+      );
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function handlePaymentSuccess() {
@@ -325,6 +308,12 @@ export default function Checkout() {
   const isSupportedCountry = isAllowedCountry(shippingAddress.country);
   const isInternational = (shippingAddress.country || "US").toUpperCase() !== "US";
   const total = subtotal + shippingCost + taxAmount;
+
+  // Once the server has created the order, its figures are the source of truth.
+  const displaySubtotal = order?.subtotal_amount ?? subtotal;
+  const displayShipping = order?.shipping_amount ?? shippingCost;
+  const displayTax = order?.tax_amount ?? taxAmount;
+  const displayTotal = order?.total_gross_amount ?? total;
 
   if (loading) {
     return (
@@ -471,6 +460,12 @@ export default function Checkout() {
                   onChange={(id, val) => setTermsAccepted(s => ({ ...s, [id]: val }))}
                 />
               </div>
+              {orderError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 mb-4">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{orderError}</span>
+                </div>
+              )}
               {!order ? (
                 <button
                   onClick={createOrder}
@@ -516,13 +511,13 @@ export default function Checkout() {
               <div className="p-4 space-y-2 bg-stone-50 border-t border-stone-100">
                 <div className="flex justify-between text-sm text-stone-600">
                   <span>Subtotal</span>
-                  <span>{formatCurrency(subtotal)}</span>
+                  <span>{formatCurrency(displaySubtotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-stone-600">
                   <span>Shipping</span>
                   <span>
                     {shippingRate
-                      ? shippingCost === 0 ? "Free" : formatCurrency(shippingCost)
+                      ? displayShipping === 0 ? "Free" : formatCurrency(displayShipping)
                       : <span className="text-stone-400">-</span>}
                   </span>
                 </div>
@@ -533,12 +528,12 @@ export default function Checkout() {
                       ? <Loader2 className="w-3.5 h-3.5 animate-spin inline" />
                       : taxError
                         ? <span className="text-red-500 text-xs">Unavailable</span>
-                        : taxCalculationId ? formatCurrency(taxAmount) : <span className="text-stone-400">-</span>}
+                        : taxCalculationId ? formatCurrency(displayTax) : <span className="text-stone-400">-</span>}
                   </span>
                 </div>
                 <div className="flex justify-between text-base font-bold pt-2 border-t border-stone-200" style={{ color: NAVY }}>
                   <span>Total</span>
-                  <span>{formatCurrency(total)}</span>
+                  <span>{formatCurrency(displayTotal)}</span>
                 </div>
               </div>
             </div>
