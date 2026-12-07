@@ -1,0 +1,17 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "builder_profile_id": {
+      "type": "string",
+      "description": "ID of this user's UserProfile record. Written only by the syncBuilderProfileId backend function; write-locked so app users (admins included) cannot set or change it.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    }
+  }
+}

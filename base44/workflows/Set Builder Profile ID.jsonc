@@ -1,0 +1,40 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "UserProfile"
+    }
+  },
+  "description": "When a builder profile is created, writes its id onto the owner's User record as builder_profile_id (the field users cannot edit).",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "set_builder_profile_id",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "set_builder_profile_id": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "syncBuilderProfileId",
+            "args": {
+              "profile_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Set builder profile id",
+            "description": "Links the new profile to its owner"
+          }
+        }
+      }
+    ]
+  },
+  "name": "Set Builder Profile ID"
+}
