@@ -1,4 +1,6 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { sendAdminSms } from '../../shared/adminSms.js';
+import { resolveCaller, isAdmin } from '../../shared/guards.js';
 
 const APP_URL = 'https://stringed-collective.base44.app';
 const ADMIN_BUILDERS_URL = `${APP_URL}/AdminAllBuilders`;
@@ -11,12 +13,30 @@ const ADMIN_BUILDERS_URL = `${APP_URL}/AdminAllBuilders`;
  */
 export default async function(req) {
   try {
+    const base44 = createClientFromRequest(req);
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!user && !isService) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const payload = await req.json().catch(() => ({}));
-    const profile = payload?.data;
     const event = payload?.event;
 
+    // The payload is only a key: load the profile itself from the database
+    const profileId = payload?.event?.entity_id || payload?.data?.id || payload?.profile_id;
+    if (!profileId) {
+      return Response.json({ error: 'No profile id in payload' }, { status: 400 });
+    }
+
+    const profiles = await base44.asServiceRole.entities.UserProfile.filter({ id: profileId });
+    const profile = profiles[0];
     if (!profile) {
-      return Response.json({ error: 'No profile data in payload' }, { status: 400 });
+      return Response.json({ error: 'Profile not found' }, { status: 404 });
+    }
+
+    // Only the platform, an admin or the profile owner may trigger this alert
+    if (!isService && !isAdmin(user) && profile.user_id !== user.id) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const builderName =

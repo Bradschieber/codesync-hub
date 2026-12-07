@@ -34,10 +34,12 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, order: started });
     }
 
-    // Whitelist of fields builders are allowed to update
+    // Whitelist of fields builders are allowed to update.
+    // fulfillment_status is deliberately excluded: lifecycle status changes only
+    // happen through the explicit actions above (e.g. mark_build_in_progress).
     const ALLOWED_FIELDS = [
       'tracking_number', 'tracking_carrier', 'builder_notes',
-      'build_start_date', 'estimated_build_completion_date', 'fulfillment_status'
+      'build_start_date', 'estimated_build_completion_date'
     ];
     const safeUpdates = Object.fromEntries(
       Object.entries(updates).filter(([k]) => ALLOWED_FIELDS.includes(k))

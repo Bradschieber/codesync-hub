@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { secrets } from 'base44:runtime';
 
 import { APP_URL } from '../../shared/appUrl.js';
+import { resolveCaller, isAdmin } from '../../shared/guards.js';
 const ONBOARDING_URL = `${APP_URL}/BuilderOnboarding`;
 const DASHBOARD_URL = `${APP_URL}/Dashboard`;
 const QUICK_START_URL = `${APP_URL}/BuilderQuickStartGuide`;
@@ -309,6 +310,13 @@ async function processBuilder(sb, profile) {
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
+
+    // Scheduled job or admin only
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!isService && !isAdmin(user)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const sb = base44.asServiceRole;
 
     const payload = await req.json().catch(() => ({}));

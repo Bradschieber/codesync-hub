@@ -1,15 +1,39 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { APP_URL } from '../../shared/appUrl.js';
+import { resolveCaller, isAdmin, getUserProfileId } from '../../shared/guards.js';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const { message_id } = await req.json();
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!user && !isService) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-    // Fetch the message
-    const message = await base44.asServiceRole.entities.Message.get(message_id);
+    const payload = await req.json().catch(() => ({}));
+    const message_id = payload.message_id || payload.messageId || payload?.data?.id;
+    if (!message_id) {
+      return Response.json({ error: 'message_id is required' }, { status: 400 });
+    }
+
+    // Fetch the message from the database — never from the posted payload
+    const message = await base44.asServiceRole.entities.Message
+      .get(message_id)
+      .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
     if (!message) {
       return Response.json({ error: 'Message not found' }, { status: 404 });
+    }
+
+    // Only a participant in the conversation, an admin or the platform may notify
+    if (!isService && !isAdmin(user)) {
+      const profileId = await getUserProfileId(base44, user.id);
+      const isParty =
+        message.sender_id === user.id ||
+        message.recipient_id === user.id ||
+        (!!profileId && (message.sender_id === profileId || message.recipient_id === profileId));
+      if (!isParty) {
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     // Find the recipient's profile

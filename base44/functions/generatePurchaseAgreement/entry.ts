@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.21';
 import { jsPDF } from 'npm:jspdf@4.0.0';
+import { resolveCaller, isAdmin, isPartyToOrder } from '../../shared/guards.js';
 
 const AGREEMENT_VERSION = "1.0";
 
@@ -283,12 +284,12 @@ Deno.serve(async (req) => {
       return Response.json({ error: "order_id is required" }, { status: 400 });
     }
 
-    // Auth: must be logged in; regenerate requires admin
-    const user = await base44.auth.me();
-    if (!user) {
+    // Auth: must be logged in (or the platform); regenerate requires admin
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!user && !isService) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (regenerate && user.role !== "admin") {
+    if (regenerate && !isService && !isAdmin(user)) {
       return Response.json({ error: "Forbidden: Admin access required for regeneration" }, { status: 403 });
     }
 
@@ -298,6 +299,12 @@ Deno.serve(async (req) => {
       return Response.json({ error: "Order not found" }, { status: 404 });
     }
     const order = orders[0];
+
+    // Only the order's buyer, its builder, an admin or the platform may generate the agreement
+    if (!isService && !isAdmin(user)) {
+      const allowed = await isPartyToOrder(base44, order, user);
+      if (!allowed) return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     // Load buyer profile
     let buyer = null;

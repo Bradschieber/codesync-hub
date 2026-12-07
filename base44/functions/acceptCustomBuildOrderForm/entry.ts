@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { escapeHtml } from '../../shared/guards.js';
 
 const APP_URL = "https://app.base44.com";
 
@@ -84,7 +85,7 @@ Deno.serve(async (req) => {
     <span style="font-size: 1.1rem; font-weight: 400; letter-spacing: 0.1em;"> Collective</span>
   </div>
   <h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 12px;">Order Form Accepted ✓</h2>
-  <p style="color: #4A5568; margin-bottom: 12px;"><strong>${user.full_name}</strong> has accepted your Custom Build Order Form.</p>
+  <p style="color: #4A5568; margin-bottom: 12px;"><strong>${escapeHtml(user.full_name)}</strong> has accepted your Custom Build Order Form.</p>
   <p style="color: #4A5568; margin-bottom: 12px;">A custom order has been created. The buyer will now review the Purchase Agreement and pay their deposit to authorize the build.</p>
   <div style="background: #F0FDF4; border: 1px solid #86EFAC; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
     <p style="margin: 0; font-weight: 600; color: #166534;">Order #${order.id.slice(-8).toUpperCase()} — Awaiting Buyer Agreement</p>
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
           from_name: 'Stringed Collective Admin',
           to: admin.email,
           subject: `[SC] Custom Build Order Form accepted — Order created | ${order.id.slice(-8).toUpperCase()}`,
-          body: `<pre style="font-family: sans-serif; white-space: pre-wrap;">Custom order created from Order Form acceptance.\n\nOrder ID: ${order.id}\nBuilder: ${form.builder_name}\nBuyer: ${user.full_name} (${user.email})\nTotal: $${(form.total_price || 0).toLocaleString()}\nDeposit: $${(form.deposit_amount || 0).toLocaleString()}\nIs First Build: ${isFirstCustomBuild}</pre>`
+          body: `<pre style="font-family: sans-serif; white-space: pre-wrap;">Custom order created from Order Form acceptance.\n\nOrder ID: ${order.id}\nBuilder: ${escapeHtml(form.builder_name)}\nBuyer: ${escapeHtml(user.full_name)} (${escapeHtml(user.email)})\nTotal: $${(form.total_price || 0).toLocaleString()}\nDeposit: $${(form.deposit_amount || 0).toLocaleString()}\nIs First Build: ${isFirstCustomBuild}</pre>`
         });
       }
     }

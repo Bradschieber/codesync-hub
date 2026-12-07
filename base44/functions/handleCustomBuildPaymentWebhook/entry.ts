@@ -3,7 +3,7 @@ import Stripe from 'npm:stripe@14.21.0';
 import { computeBuilderNet, computePlatformFee, round2 } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
-const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
+const webhookSecret = Deno.env.get('STRIPE_CUSTOM_BUILD_WEBHOOK_SECRET');
 
 Deno.serve(async (req) => {
   try {

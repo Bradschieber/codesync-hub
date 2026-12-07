@@ -1,20 +1,45 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { APP_URL } from '../../shared/appUrl.js';
+import { resolveCaller, isAdmin, getUserProfileId } from '../../shared/guards.js';
 const MESSAGES_URL = `${APP_URL}/Messages`;
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const payload = await req.json();
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!user && !isService) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const payload = await req.json().catch(() => ({}));
 
     // Only handle create events
     if (payload?.event?.type !== 'create') {
       return Response.json({ skipped: true });
     }
 
-    const message = payload.data;
+    // The payload is only a key: load the message itself from the database
+    const messageId = payload?.event?.entity_id || payload?.data?.id || payload?.message_id;
+    if (!messageId) {
+      return Response.json({ skipped: true, reason: 'No message id in payload' });
+    }
+
+    const messages = await base44.asServiceRole.entities.Message.filter({ id: messageId });
+    const message = messages[0];
     if (!message || !message.recipient_id) {
-      return Response.json({ skipped: true });
+      return Response.json({ skipped: true, reason: 'Message not found' });
+    }
+
+    // Only a participant in the conversation, an admin or the platform may notify
+    if (!isService && !isAdmin(user)) {
+      const profileId = await getUserProfileId(base44, user.id);
+      const isParty =
+        message.sender_id === user.id ||
+        message.recipient_id === user.id ||
+        (!!profileId && (message.sender_id === profileId || message.recipient_id === profileId));
+      if (!isParty) {
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     // The recipient may be addressed by user id or by builder profile id

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { jsPDF } from 'npm:jspdf@4.0.0';
+import { escapeHtml } from '../../shared/guards.js';
 
 const APP_URL = "https://heavy-code-sync-hub.base44.app";
 
@@ -24,6 +25,12 @@ Deno.serve(async (req) => {
 
     const requests = await sb.entities.CustomBuildRequest.filter({ id: form.custom_build_request_id });
     const request = requests[0];
+
+    // Mail only the account behind the form — never an address typed into the form
+    const buyer = form.buyer_id
+      ? await sb.entities.User.get(form.buyer_id).catch((e) => (e.status === 404 ? null : Promise.reject(e)))
+      : null;
+    const buyerEmail = buyer?.email || null;
 
     // Generate PDF
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -192,10 +199,10 @@ Deno.serve(async (req) => {
 
     // Email buyer
     const reviewUrl = `${APP_URL}/OrderFormReview?formId=${orderFormId}`;
-    if (form.buyer_email) {
+    if (buyerEmail) {
       await sb.integrations.Core.SendEmail({
         from_name: 'Stringed Collective',
-        to: form.buyer_email,
+        to: buyerEmail,
         subject: `Your Custom Build Order Form is ready for review — ${form.builder_name}`,
         body: `
 <div style="font-family: 'DM Sans', sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background: #FDFBF8; color: #1B2B4B;">
@@ -204,9 +211,9 @@ Deno.serve(async (req) => {
     <span style="font-size: 1.1rem; font-weight: 400; letter-spacing: 0.1em;"> Collective</span>
   </div>
   <h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 12px;">Your Custom Build Order Form is ready</h2>
-  <p style="color: #4A5568; margin-bottom: 12px;">Hi ${form.buyer_name || 'there'},</p>
-  <p style="color: #4A5568; margin-bottom: 12px;"><strong>${form.builder_name}</strong> has prepared a Custom Build Order Form for your review.</p>
-  ${form.title ? `<div style="background: #F7F6F3; border: 1px solid #E3E0D8; border-radius: 8px; padding: 16px; margin-bottom: 16px;"><p style="margin: 0; font-weight: 600;">${form.title}</p></div>` : ''}
+  <p style="color: #4A5568; margin-bottom: 12px;">Hi ${escapeHtml(form.buyer_name || 'there')},</p>
+  <p style="color: #4A5568; margin-bottom: 12px;"><strong>${escapeHtml(form.builder_name)}</strong> has prepared a Custom Build Order Form for your review.</p>
+  ${form.title ? `<div style="background: #F7F6F3; border: 1px solid #E3E0D8; border-radius: 8px; padding: 16px; margin-bottom: 16px;"><p style="margin: 0; font-weight: 600;">${escapeHtml(form.title)}</p></div>` : ''}
   <p style="color: #4A5568; margin-bottom: 8px;">This Order Form outlines the full build specifications, pricing, timeline, and terms. You can:</p>
   <ul style="color: #4A5568; margin-bottom: 24px; padding-left: 20px;">
     <li><strong>Accept</strong> to create your custom order and proceed to the purchase agreement</li>

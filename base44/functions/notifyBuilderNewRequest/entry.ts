@@ -1,20 +1,45 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 import { APP_URL } from '../../shared/appUrl.js';
+import { resolveCaller, isAdmin, getUserProfileId } from '../../shared/guards.js';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const payload = await req.json();
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!user && !isService) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const payload = await req.json().catch(() => ({}));
 
     // Only handle create events
     if (payload?.event?.type !== 'create') {
       return Response.json({ skipped: true });
     }
 
-    const request = payload.data;
+    // The payload is only a key: load the request itself from the database
+    const requestId = payload?.event?.entity_id || payload?.data?.id || payload?.request_id;
+    if (!requestId) {
+      return Response.json({ skipped: true, reason: 'No request id in payload' });
+    }
+
+    const requests = await base44.asServiceRole.entities.CustomBuildRequest.filter({ id: requestId });
+    const request = requests[0];
     if (!request || !request.builder_id) {
-      return Response.json({ skipped: true, reason: 'No request data or builder_id' });
+      return Response.json({ skipped: true, reason: 'Request not found' });
+    }
+
+    // Only the buyer, the builder, an admin or the platform may trigger this notification
+    if (!isService && !isAdmin(user)) {
+      const profileId = await getUserProfileId(base44, user.id);
+      const isParty =
+        request.buyer_user_id === user.id ||
+        request.created_by_id === user.id ||
+        (!!profileId && request.builder_id === profileId);
+      if (!isParty) {
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     const sb = base44.asServiceRole;

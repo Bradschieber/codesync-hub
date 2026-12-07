@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 import { APP_URL } from '../../shared/appUrl.js';
+import { resolveCaller, isAdmin, isPartyToOrder, escapeHtml } from '../../shared/guards.js';
 
 const EMAIL_TEMPLATES = {
   // ── BUYER notifications ──────────────────────────────────────────────
@@ -177,7 +178,13 @@ const EMAIL_TEMPLATES = {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const { eventType, orderId, extra } = await req.json();
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!user && !isService) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const payload = await req.json().catch(() => ({}));
+    const { eventType, orderId } = payload;
 
     if (!eventType || !orderId) {
       return Response.json({ error: 'eventType and orderId are required' }, { status: 400 });
@@ -187,6 +194,20 @@ Deno.serve(async (req) => {
     const orders = await sb.entities.Order.filter({ id: orderId });
     if (!orders.length) return Response.json({ error: 'Order not found' }, { status: 404 });
     const order = orders[0];
+
+    // Only a party to the order, an admin or the platform may send its notifications
+    if (!isService && !isAdmin(user)) {
+      const allowed = await isPartyToOrder(base44, order, user);
+      if (!allowed) return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    // Payload extras are display text only: coerced, escaped, never used as a recipient
+    const extra = {
+      amount: Number(payload?.extra?.amount) || 0,
+      reason: escapeHtml(payload?.extra?.reason || ''),
+      issueType: escapeHtml(payload?.extra?.issueType || ''),
+      status: escapeHtml(payload?.extra?.status || ''),
+    };
     const ref = `#${order.id.slice(-8).toUpperCase()}`;
 
     // Fetch builder email if needed

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { isPublicHttpsUrl } from '../../shared/guards.js';
 
 const PADDING_MAP = { tight: 0.05, balanced: 0.15, generous: 0.25 };
 const SHADOW_MAP = { none: false, soft: true, medium: true };
@@ -34,6 +35,10 @@ Deno.serve(async (req) => {
     const sourceImageUrl = product.original_hero_image_url || product.image_urls?.[0];
     if (!sourceImageUrl) {
       return Response.json({ error: 'No source image available for processing' }, { status: 400 });
+    }
+    // Only fetch public https images — never internal, private or non-http(s) targets
+    if (!isPublicHttpsUrl(sourceImageUrl)) {
+      return Response.json({ error: 'Source image must be a public https URL' }, { status: 400 });
     }
 
     // Fetch admin config

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.21';
 import { sendAdminSms } from '../../shared/adminSms.js';
+import { resolveCaller, isAdmin } from '../../shared/guards.js';
 
 /**
  * Entity automation handler — triggers on Order create and update.
@@ -9,27 +10,33 @@ import { sendAdminSms } from '../../shared/adminSms.js';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const payload = await req.json();
-
-    const { event, data, old_data } = payload;
-    const order = data;
-
-    if (!order) {
-      return Response.json({ skipped: true, reason: "No order data in payload" });
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!isService && !isAdmin(user)) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const orderId = event?.entity_id || order?.id;
+    const payload = await req.json().catch(() => ({}));
+    const { event, old_data } = payload;
+
+    const orderId = event?.entity_id || payload?.data?.id || payload?.order_id;
     if (!orderId) {
       return Response.json({ skipped: true, reason: "No order ID" });
+    }
+
+    // Load the order from the database — the posted order object is never trusted
+    const orders = await base44.asServiceRole.entities.Order.filter({ id: orderId });
+    const order = orders[0];
+    if (!order) {
+      return Response.json({ skipped: true, reason: "Order not found" });
     }
 
     let shouldGenerate = false;
     let reason = "";
 
-    if (event.type === "create" && order.order_type === "stock") {
+    if (event?.type === "create" && order.order_type === "stock") {
       shouldGenerate = true;
       reason = "Stock build order created";
-    } else if (event.type === "update" && order.order_type === "custom") {
+    } else if (event?.type === "update" && order.order_type === "custom") {
       // Trigger when payment_stage transitions to deposit_paid
       const wasDepositPaid = old_data?.payment_stage === "deposit_paid";
       const isNowDepositPaid = order.payment_stage === "deposit_paid";

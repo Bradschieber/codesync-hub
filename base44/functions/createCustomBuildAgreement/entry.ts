@@ -1,10 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { resolveCaller, isAdmin, isPartyToOrder } from '../../shared/guards.js';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!user && !isService) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { orderId } = await req.json();
     if (!orderId) return Response.json({ error: 'orderId is required' }, { status: 400 });
@@ -12,6 +13,12 @@ Deno.serve(async (req) => {
     const orders = await base44.asServiceRole.entities.Order.filter({ id: orderId });
     if (!orders.length) return Response.json({ error: 'Order not found' }, { status: 404 });
     const order = orders[0];
+
+    // Only the order's buyer, its builder, an admin or the platform may accept the agreement
+    if (!isService && !isAdmin(user)) {
+      const allowed = await isPartyToOrder(base44, order, user);
+      if (!allowed) return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     if (order.order_type !== 'custom') {
       return Response.json({ error: 'This endpoint only handles custom build orders' }, { status: 400 });

@@ -3,13 +3,19 @@ import Stripe from 'npm:stripe@14.21.0';
 
 Deno.serve(async (req) => {
   const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'), { apiVersion: '2023-10-16' });
-  const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
+  const webhookSecret = Deno.env.get('STRIPE_CONNECT_WEBHOOK_SECRET');
 
   const body = await req.text();
   const signature = req.headers.get('stripe-signature');
 
+  // Reject anything whose signature does not verify against this endpoint's own secret
   let event;
-  event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret);
+  try {
+    event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret);
+  } catch (err) {
+    console.error('Stripe connect webhook signature verification failed:', err.message);
+    return Response.json({ error: 'Invalid signature' }, { status: 400 });
+  }
 
   if (event.type !== 'account.updated') {
     return Response.json({ received: true });

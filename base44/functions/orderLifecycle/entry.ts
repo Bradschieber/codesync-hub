@@ -1,29 +1,34 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.20';
+import { resolveCaller, isAdmin } from '../../shared/guards.js';
 
 const APP_URL = "https://app.base44.com"; // Replace with actual domain when custom domain is set
 
 Deno.serve(async (req) => {
   try {
-    const body = await req.json();
-    const { event, data, old_data, payload_too_large } = body;
+    const base44 = createClientFromRequest(req);
+    const { user, isService } = await resolveCaller(req, base44);
+    if (!isService && !isAdmin(user)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { event, old_data } = body;
 
     if (event?.type !== 'update') {
       return Response.json({ ok: true });
     }
 
-    const base44 = createClientFromRequest(req);
     const sb = base44.asServiceRole;
 
-    let order = data;
-    let prev = old_data;
+    const orderId = event?.entity_id || body?.data?.id;
+    if (!orderId) return Response.json({ ok: true });
 
-    // If payload was too large, fetch from DB
-    if (payload_too_large) {
-      order = await sb.entities.Order.get('Order', event.entity_id);
-      prev = {};
-    }
-
+    // Always act on the stored order; the posted record is never trusted
+    const orders = await sb.entities.Order.filter({ id: orderId });
+    const order = orders[0];
     if (!order) return Response.json({ ok: true });
+
+    const prev = old_data || {};
 
     const orderRef = `#${order.id.slice(-8).toUpperCase()}`;
 
