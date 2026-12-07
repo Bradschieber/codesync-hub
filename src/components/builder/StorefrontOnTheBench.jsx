@@ -12,10 +12,9 @@ export default function StorefrontOnTheBench({ builderId }) {
   }, [builderId]);
 
   async function loadPosts() {
-    const [workshopPosts, buildUpdates] = await Promise.all([
-      base44.entities.WorkshopPost.filter({ builder_id: builderId }, "-created_date", 20),
-      base44.entities.BuildUpdate.filter({ builder_id: builderId }, "-created_date", 20),
-    ]);
+    const { data } = await base44.functions.invoke("getPublicBenchFeed", { builder_id: builderId, limit: 20 });
+    const workshopPosts = data?.posts || [];
+    const buildUpdates = data?.updates || [];
 
     const merged = [
       ...workshopPosts.map(p => ({

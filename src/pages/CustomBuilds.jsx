@@ -21,7 +21,7 @@ export default function CustomBuilds() {
     // turning custom builds back on restores it exactly as the builder left it.
     const builderIds = [...new Set(data.map(l => l.builder_id).filter(Boolean))];
     const profiles = builderIds.length
-      ? await base44.entities.UserProfile.filter({ id: { $in: builderIds } })
+      ? (await base44.functions.invoke("getPublicBuilders", { ids: builderIds, limit: 500 })).data?.builders || []
       : [];
     const openBuilderIds = new Set(profiles.filter(p => p.offers_custom_builds === true).map(p => p.id));
     setListings(data.filter(l => openBuilderIds.has(l.builder_id)));

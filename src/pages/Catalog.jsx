@@ -39,10 +39,11 @@ export default function Catalog() {
   useEffect(() => { loadData(); }, []);
 
   async function loadData() {
-    const [prods, bldrs] = await Promise.all([
+    const [prods, buildersRes] = await Promise.all([
       base44.entities.Product.filter({ status: "available" }, "-created_date", 200),
-      base44.entities.UserProfile.filter({ is_seller: true, is_approved: true }, "-created_date", 200),
+      base44.functions.invoke("getPublicBuilders", { limit: 200 }),
     ]);
+    const bldrs = buildersRes.data?.builders || [];
     // Only show products from approved builders
     const approvedBuilderIds = new Set(bldrs.filter(b => !b.storefront_hidden).map(b => b.id));
     // Enforce limited visibility rule: only show listings with a builder-approved marketplace hero image

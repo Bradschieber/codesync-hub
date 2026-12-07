@@ -39,11 +39,11 @@ export default function ProductDetail() {
     if (prod.length > 0) {
       const p = prod[0];
       setProduct(p);
-      const [bldrs, revs] = await Promise.all([
-        base44.entities.UserProfile.filter({ id: p.builder_id }),
+      const [builderRes, revs] = await Promise.all([
+        base44.functions.invoke("getPublicBuilder", { id: p.builder_id }),
         base44.entities.BuilderReview.filter({ product_id: productId }),
       ]);
-      if (bldrs.length > 0) setBuilder(bldrs[0]);
+      if (builderRes.data?.builder) setBuilder(builderRes.data.builder);
       setReviews(revs);
     }
     setLoading(false);

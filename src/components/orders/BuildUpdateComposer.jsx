@@ -51,7 +51,6 @@ export default function BuildUpdateComposer({ order, profile, onUpdatePosted }) 
       builder_avatar_url: profile.avatar_url || null,
       builder_slug: profile.slug || null,
       buyer_id: order.user_id,
-      buyer_email: order.buyer_email,
       title: title.trim(),
       description: description.trim(),
       tag: tag || null,

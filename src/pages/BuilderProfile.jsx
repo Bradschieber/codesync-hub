@@ -39,23 +39,23 @@ export default function BuilderProfile() {
     let isAdmin = false;
     let u = null;
     try { u = await base44.auth.me(); setUser(u); isAdmin = u?.role === "admin"; } catch {}
-    const [bldrs, prods, revs, refs, orders] = await Promise.all([
-      base44.entities.UserProfile.filter({ id: builderId }),
+    const [builderRes, prods, revs, orders] = await Promise.all([
+      base44.functions.invoke("getPublicBuilder", { id: builderId, with_references: true }),
       base44.entities.Product.filter({ builder_id: builderId, status: "available" }),
       base44.entities.BuilderReview.filter({ builder_id: builderId }),
-      base44.entities.BuilderReference.filter({ builder_id: builderId, status: "verified" }),
       base44.entities.Order.filter({ builder_id: builderId, status: "delivered" }),
     ]);
+    const storefront = builderRes.data?.builder || null;
+    const refs = builderRes.data?.references || [];
     // Builders can preview their own unapproved storefront; admins can preview any; public visitors only see approved ones
-    const ownerView = !!(u && bldrs.length > 0 && bldrs[0].user_id === u.id);
+    const ownerView = !!storefront?.is_owner;
     setIsOwner(ownerView);
-    const isHidden = bldrs[0]?.storefront_hidden === true;
-    if (bldrs.length > 0 && (bldrs[0].is_approved || isAdmin || ownerView)) {
+    if (storefront && (storefront.is_approved || isAdmin || ownerView)) {
       // Hidden storefronts are offline to the public; admins and the builder can still preview
-      if (isHidden && !isAdmin && !ownerView) {
+      if (storefront.storefront_hidden && !isAdmin && !ownerView) {
         setUnavailable(true);
       } else {
-        setBuilder(bldrs[0]);
+        setBuilder(storefront);
       }
     }
     setProducts(prods);

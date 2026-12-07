@@ -23,8 +23,8 @@ export default function FromTheBenchPreview() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    base44.entities.BuildUpdate.filter({ is_public: true }, "-created_date", 6)
-      .then(data => { setUpdates(data); setLoading(false); });
+    base44.functions.invoke("getPublicBenchFeed", { limit: 6, include: "updates" })
+      .then(({ data }) => { setUpdates(data?.updates || []); setLoading(false); });
   }, []);
 
   if (!loading && updates.length === 0) return null;

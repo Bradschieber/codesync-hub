@@ -66,10 +66,12 @@ export default function Builders() {
   async function loadBuilders() {
     let data, products;
     try {
-      [data, products] = await Promise.all([
-        base44.entities.UserProfile.filter({ is_seller: true, is_approved: true }, "-created_date", 200),
+      const [buildersRes, prodList] = await Promise.all([
+        base44.functions.invoke("getPublicBuilders", { limit: 200 }),
         base44.entities.Product.filter({ status: "available" }, "-created_date", 500),
       ]);
+      data = buildersRes.data?.builders || [];
+      products = prodList;
     } catch (e) {
       setLoading(false);
       return;

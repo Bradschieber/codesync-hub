@@ -26,13 +26,17 @@ export default function Home() {
   async function loadData() {
     let prods = [], bldrs = [], buildUpdates = [], workshopPosts = [], approvedBuilders = [];
     try {
-      [prods, bldrs, buildUpdates, workshopPosts, approvedBuilders] = await Promise.all([
+      const [prodList, featuredRes, feedRes, approvedRes] = await Promise.all([
         base44.entities.Product.filter({ status: "available" }, "-created_date", 30),
-        base44.entities.UserProfile.filter({ is_seller: true, is_featured: true, is_approved: true }, "-created_date", 4),
-        base44.entities.BuildUpdate.filter({ is_public: true }, "-created_date", 50),
-        base44.entities.WorkshopPost.filter({ is_public: true }, "-created_date", 50),
-        base44.entities.UserProfile.filter({ is_seller: true, is_approved: true }, "-created_date", 200),
+        base44.functions.invoke("getPublicBuilders", { featured: true, limit: 4 }),
+        base44.functions.invoke("getPublicBenchFeed", { limit: 50 }),
+        base44.functions.invoke("getPublicBuilders", { limit: 200 }),
       ]);
+      prods = prodList;
+      bldrs = featuredRes.data?.builders || [];
+      buildUpdates = feedRes.data?.updates || [];
+      workshopPosts = feedRes.data?.posts || [];
+      approvedBuilders = approvedRes.data?.builders || [];
     } catch {
       setLoading(false);
       return;

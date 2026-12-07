@@ -17,8 +17,11 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true });
     }
 
-    // Find the recipient's profile — recipient_id is a User.id, so filter by user_id
-    const profiles = await base44.asServiceRole.entities.UserProfile.filter({ user_id: message.recipient_id });
+    // The recipient may be addressed by user id or by builder profile id
+    let profiles = await base44.asServiceRole.entities.UserProfile.filter({ user_id: message.recipient_id });
+    if (!profiles || profiles.length === 0) {
+      profiles = await base44.asServiceRole.entities.UserProfile.filter({ id: message.recipient_id });
+    }
     if (!profiles || profiles.length === 0) {
       return Response.json({ skipped: true, reason: 'Recipient profile not found' });
     }
