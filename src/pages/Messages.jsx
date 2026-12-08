@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { MessageSquare, Mail, Trash, ChevronLeft, Send } from "lucide-react";
-import moment from "moment";
+import { toLocalTime } from "@/lib/dates";
 
 export default function Messages() {
   const [messages, setMessages] = useState([]);
@@ -131,7 +131,7 @@ export default function Messages() {
                       {msg.subject || "No Subject"}
                     </p>
                     <p className="text-xs text-stone-500 truncate">{msg.sender_name}</p>
-                    <p className="text-xs text-stone-400 mt-0.5">{moment(msg.created_date).fromNow()}</p>
+                    <p className="text-xs text-stone-400 mt-0.5">{toLocalTime(msg.created_date).fromNow()}</p>
                   </div>
                   {!msg.is_read && <span className="w-2 h-2 bg-wine-500 rounded-full flex-shrink-0 mt-1.5" />}
                 </div>
@@ -148,7 +148,7 @@ export default function Messages() {
                 <div>
                   <h2 className="text-xl font-bold text-stone-800">{selectedMessage.subject || "No Subject"}</h2>
                   <p className="text-stone-500 text-sm mt-1">From: <span className="font-medium">{selectedMessage.sender_name}</span></p>
-                  <p className="text-stone-400 text-xs mt-0.5">{moment(selectedMessage.created_date).format("MMM D, YYYY h:mm A")}</p>
+                  <p className="text-stone-400 text-xs mt-0.5">{toLocalTime(selectedMessage.created_date).format("MMM D, YYYY h:mm A")}</p>
                 </div>
                 <button
                   onClick={() => handleDelete(selectedMessage.id)}
