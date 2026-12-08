@@ -76,9 +76,6 @@
     "read": {
       "$or": [
         {
-          "data.is_published": true
-        },
-        {
           "created_by_id": "{{user.id}}"
         },
         {
