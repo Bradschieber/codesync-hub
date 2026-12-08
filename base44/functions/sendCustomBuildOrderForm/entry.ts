@@ -23,6 +23,12 @@ Deno.serve(async (req) => {
     }
     const builder = profiles[0];
 
+    if (form.status !== 'draft') {
+      return Response.json({
+        error: 'This order form has already been sent. Create a revision to send an updated version.',
+      }, { status: 400 });
+    }
+
     const requests = await sb.entities.CustomBuildRequest.filter({ id: form.custom_build_request_id });
     const request = requests[0];
 

@@ -67,6 +67,8 @@ export default function OrderFormEditor() {
   const [result, setResult] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [revisionNotice, setRevisionNotice] = useState(null);
+  const [locked, setLocked] = useState(false);
 
   const [form, setForm] = useState({
     title: "",
@@ -121,11 +123,27 @@ export default function OrderFormEditor() {
         }
       }
 
-      // Load existing draft form
+      // Load existing form — a sent form is revised into a new draft version
       if (formId) {
         const forms = await base44.entities.CustomBuildOrderForm.filter({ id: formId });
         if (forms.length) {
-          const f = forms[0];
+          let f = forms[0];
+          if (f.status === "sent") {
+            const rev = await base44.functions.invoke("createOrderFormRevision", { formId: f.id });
+            if (rev.data?.success && rev.data.form) {
+              f = rev.data.form;
+              setSavedFormId(f.id);
+              setRevisionNotice(
+                rev.data.created
+                  ? `Version ${f.version_number} draft created from your sent form. The previous version can no longer be accepted.`
+                  : `Continuing version ${f.version_number} draft. The previous version can no longer be accepted.`
+              );
+            } else {
+              setResult({ type: "error", msg: rev.data?.error || "Could not start a revision of this order form." });
+            }
+          } else if (["accepted", "declined", "superseded"].includes(f.status)) {
+            setLocked(true);
+          }
           // Merge request specs into draft specs so any fields added after the draft was saved still populate
           let mergedSpecs = f.specifications || {};
           if (requestId) {
@@ -251,20 +269,24 @@ export default function OrderFormEditor() {
   async function handleSaveDraft() {
     setSaving(true);
     setResult(null);
-    const payload = await buildPayload("draft");
-    if (savedFormId) {
-      const res = await base44.functions.invoke("updateCustomBuildOrderForm", { formId: savedFormId, updates: payload });
-      setSaving(false);
-      if (!res.data?.success) {
-        setResult({ type: "error", msg: res.data?.error || "Could not save this order form." });
-        return;
+    try {
+      const payload = await buildPayload("draft");
+      if (savedFormId) {
+        const res = await base44.functions.invoke("updateCustomBuildOrderForm", { formId: savedFormId, updates: payload });
+        if (!res.data?.success) {
+          setResult({ type: "error", msg: res.data?.error || "Could not save this order form." });
+          return;
+        }
+      } else {
+        const saved = await base44.entities.CustomBuildOrderForm.create(payload);
+        setSavedFormId(saved.id);
       }
-    } else {
-      const saved = await base44.entities.CustomBuildOrderForm.create(payload);
-      setSavedFormId(saved.id);
+      setResult({ type: "success", msg: "Draft saved. The buyer cannot see this yet." });
+    } catch (err) {
+      setResult({ type: "error", msg: err?.response?.data?.error || err?.message || "Could not save this order form." });
+    } finally {
       setSaving(false);
     }
-    setResult({ type: "success", msg: "Draft saved. The buyer cannot see this yet." });
   }
 
   async function handleSendOrderForm() {
@@ -274,37 +296,33 @@ export default function OrderFormEditor() {
     }
     setSending(true);
     setResult(null);
-    // Save first (or update)
-    const payload = await buildPayload("draft");
-    payload.builder_confirmed_at = new Date().toISOString();
-    let fId = savedFormId;
-    if (fId) {
-      const saveRes = await base44.functions.invoke("updateCustomBuildOrderForm", { formId: fId, updates: payload });
-      if (!saveRes.data?.success) {
-        setResult({ type: "error", msg: saveRes.data?.error || "Could not save this order form." });
-        setSending(false);
-        return;
-      }
-    } else {
-      const saved = await base44.entities.CustomBuildOrderForm.create(payload);
-      fId = saved.id;
-      setSavedFormId(fId);
-    }
-    // Send
-    let res;
     try {
-      res = await base44.functions.invoke("sendCustomBuildOrderForm", { orderFormId: fId });
+      // Save first (or update)
+      const payload = await buildPayload("draft");
+      payload.builder_confirmed_at = new Date().toISOString();
+      let fId = savedFormId;
+      if (fId) {
+        const saveRes = await base44.functions.invoke("updateCustomBuildOrderForm", { formId: fId, updates: payload });
+        if (!saveRes.data?.success) {
+          setResult({ type: "error", msg: saveRes.data?.error || "Could not save this order form." });
+          return;
+        }
+      } else {
+        const saved = await base44.entities.CustomBuildOrderForm.create(payload);
+        fId = saved.id;
+        setSavedFormId(fId);
+      }
+      const res = await base44.functions.invoke("sendCustomBuildOrderForm", { orderFormId: fId });
+      if (res.data?.success) {
+        setResult({ type: "sent", msg: "Order Form sent! The buyer will receive an email notification." });
+      } else {
+        setResult({ type: "error", msg: res.data?.error || "Failed to send Order Form." });
+      }
     } catch (err) {
       setResult({ type: "error", msg: err?.response?.data?.error || err?.message || "Failed to send Order Form." });
+    } finally {
       setSending(false);
-      return;
     }
-    if (res.data?.success) {
-      setResult({ type: "sent", msg: "Order Form sent! The buyer will receive an email notification." });
-    } else {
-      setResult({ type: "error", msg: res.data?.error || "Failed to send Order Form." });
-    }
-    setSending(false);
   }
 
   if (loading) return (
@@ -329,13 +347,22 @@ export default function OrderFormEditor() {
       </div>
 
       {/* Top Actions */}
+      {revisionNotice && (
+        <div className="mb-4 px-4 py-3 rounded-xl text-sm border bg-blue-50 border-blue-200 text-blue-900">{revisionNotice}</div>
+      )}
+      {locked && (
+        <div className="mb-4 px-4 py-3 rounded-xl text-sm border bg-stone-100 border-stone-200 text-stone-600">
+          This order form is locked and can no longer be edited or sent.
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-3 mb-6 pt-2">
-        <button onClick={handleSaveDraft} disabled={saving || sending}
+        <button onClick={handleSaveDraft} disabled={locked || saving || sending}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border border-stone-300 text-stone-700 bg-white hover:bg-stone-50 transition-colors disabled:opacity-50">
           <Save className="w-4 h-4" />
           {saving ? "Saving..." : "Save Draft"}
         </button>
-        <button onClick={handleSendOrderForm} disabled={saving || sending || result?.type === "sent" || !confirmed}
+        <button onClick={handleSendOrderForm} disabled={locked || saving || sending || result?.type === "sent" || !confirmed}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors disabled:opacity-50"
           style={{ backgroundColor: result?.type === "sent" ? "#27AE60" : AMBER }}
           onMouseEnter={e => { if (result?.type !== "sent") e.currentTarget.style.backgroundColor = "#7A1526"; }}
@@ -552,12 +579,12 @@ export default function OrderFormEditor() {
 
       {/* Bottom Actions */}
       <div className="flex flex-wrap gap-3 py-4">
-        <button onClick={handleSaveDraft} disabled={saving || sending}
+        <button onClick={handleSaveDraft} disabled={locked || saving || sending}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border border-stone-300 text-stone-700 bg-white hover:bg-stone-50 transition-colors disabled:opacity-50">
           <Save className="w-4 h-4" />
           {saving ? "Saving..." : "Save Draft"}
         </button>
-        <button onClick={handleSendOrderForm} disabled={saving || sending || result?.type === "sent" || !confirmed}
+        <button onClick={handleSendOrderForm} disabled={locked || saving || sending || result?.type === "sent" || !confirmed}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors disabled:opacity-50"
           style={{ backgroundColor: result?.type === "sent" ? "#27AE60" : AMBER }}
           onMouseEnter={e => { if (result?.type !== "sent") e.currentTarget.style.backgroundColor = "#7A1526"; }}

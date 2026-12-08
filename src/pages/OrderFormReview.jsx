@@ -149,6 +149,7 @@ export default function OrderFormReview() {
   const [accepted, setAccepted] = useState(false);
   const [declined, setDeclined] = useState(false);
   const [changesRequested, setChangesRequested] = useState(null);
+  const [newestFormId, setNewestFormId] = useState(null);
 
   useEffect(() => { loadData(); }, [formId]);
 
@@ -158,7 +159,18 @@ export default function OrderFormReview() {
       setUser(u);
       if (!formId) { navigate(createPageUrl("Orders")); return; }
       const forms = await base44.entities.CustomBuildOrderForm.filter({ id: formId });
-      if (forms.length) setForm(forms[0]);
+      if (forms.length) {
+        const f = forms[0];
+        setForm(f);
+        // A replaced version points the buyer at the newest one
+        if (f.status === "superseded" && f.custom_build_request_id) {
+          const siblings = await base44.entities.CustomBuildOrderForm.filter(
+            { custom_build_request_id: f.custom_build_request_id }, "-created_date", 20
+          );
+          const newest = siblings.find(s => s.status !== "superseded");
+          if (newest) setNewestFormId(newest.id);
+        }
+      }
     } catch { base44.auth.redirectToLogin(); }
     setLoading(false);
   }
@@ -247,7 +259,7 @@ export default function OrderFormReview() {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${form.status === "sent" ? "bg-wine-100 text-wine-700" : form.status === "accepted" ? "bg-green-100 text-green-700" : form.status === "declined" ? "bg-red-100 text-red-700" : "bg-stone-100 text-stone-600"}`}>
-                  {form.status === "sent" ? "Awaiting Your Review" : form.status === "accepted" ? "Accepted" : form.status === "declined" ? "Declined" : form.status}
+                  {form.status === "sent" ? "Awaiting Your Review" : form.status === "accepted" ? "Accepted" : form.status === "declined" ? "Declined" : form.status === "superseded" ? "Replaced" : form.status}
                 </span>
                 {form.sent_at && (
                   <span className="text-xs text-stone-400">{utcToLocalDate(form.sent_at).toLocaleDateString()}</span>
@@ -271,6 +283,25 @@ export default function OrderFormReview() {
             </div>
           )}
         </div>
+
+        {form.status === "superseded" && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5">
+            <p className="text-sm font-semibold text-amber-900 mb-1">This version has been replaced</p>
+            <p className="text-xs text-amber-800 mb-3">The builder has prepared a newer version of this Order Form. Only the latest version can be accepted.</p>
+            {newestFormId ? (
+              <button
+                onClick={() => { window.location.href = `/OrderFormReview?formId=${newestFormId}`; }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-white"
+                style={{ backgroundColor: NAVY }}>
+                Review the latest version
+              </button>
+            ) : (
+              <Link to={createPageUrl("BuyerCustomBuildRequests")} className="text-sm font-semibold underline" style={{ color: NAVY }}>
+                Back to my requests
+              </Link>
+            )}
+          </div>
+        )}
 
         {/* Action Buttons - top */}
         {isSent && (

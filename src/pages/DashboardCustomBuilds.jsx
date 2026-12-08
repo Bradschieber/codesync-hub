@@ -53,7 +53,13 @@ export default function DashboardCustomBuilds() {
         // Load existing draft/sent order forms for this builder
         const forms = await base44.entities.CustomBuildOrderForm.filter({ builder_id: p.id }, "-created_date", 200);
         const byRequest = {};
-        forms.forEach(f => { if (f.custom_build_request_id) byRequest[f.custom_build_request_id] = f; });
+        forms.forEach(f => {
+          if (!f.custom_build_request_id || f.status === "superseded") return;
+          const existing = byRequest[f.custom_build_request_id];
+          if (!existing || new Date(f.created_date) > new Date(existing.created_date)) {
+            byRequest[f.custom_build_request_id] = f;
+          }
+        });
         setDraftFormsByRequest(byRequest);
       }
     } catch { base44.auth.redirectToLogin(); }
@@ -181,7 +187,7 @@ export default function DashboardCustomBuilds() {
                                 style={{ backgroundColor: "#9B1B30" }}
                                 onMouseEnter={e => e.currentTarget.style.backgroundColor = "#7A1526"}
                                 onMouseLeave={e => e.currentTarget.style.backgroundColor = "#9B1B30"}>
-                                <FileText className="w-3.5 h-3.5" /> {draftFormsByRequest[r.id] ? "Edit Order Form" : "Create Order Form"}
+                                <FileText className="w-3.5 h-3.5" /> {!draftFormsByRequest[r.id] ? "Create Order Form" : draftFormsByRequest[r.id].status === "sent" ? "Revise Order Form" : "Edit Order Form"}
                               </button>
                             )}
                             {!["declined_by_builder", "converted_to_order"].includes(r.status) && (
