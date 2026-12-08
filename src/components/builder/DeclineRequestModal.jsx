@@ -2,42 +2,31 @@ import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, AlertTriangle } from "lucide-react";
 
-export default function DeclineRequestModal({ request, profile, onClose, onDeclined }) {
+export default function DeclineRequestModal({ request, onClose, onDeclined }) {
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
 
   async function handleDecline() {
+    if (saving) return;
     setSaving(true);
-    await base44.entities.CustomBuildRequest.update(request.id, {
-      status: "declined_by_builder",
-      builder_response: reason || undefined,
-    });
-
-    // Notify buyer by email via a simple message
-    if (request.customer_email) {
-      await base44.integrations.Core.SendEmail({
-        from_name: "Stringed Collective",
-        to: request.customer_email,
-        subject: `Update on your custom build request - ${profile?.business_name || profile?.display_name}`,
-        body: `
-<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background: #FDFBF8; color: #1B2B4B;">
-  <div style="margin-bottom: 20px;">
-    <span style="font-size: 1.1rem; font-weight: 700;">Stringed</span>
-    <span style="font-size: 1.1rem; font-weight: 400; letter-spacing: 0.1em;"> Collective</span>
-  </div>
-  <h2 style="font-size: 1.3rem; font-weight: 700; margin-bottom: 12px;">Update on Your Custom Build Request</h2>
-  <p style="color: #4A5568; margin-bottom: 12px;">Hi ${request.customer_name || "there"},</p>
-  <p style="color: #4A5568; margin-bottom: 12px;">Thank you for reaching out to <strong>${profile?.business_name || profile?.display_name}</strong>. Unfortunately, they are unable to take on your custom build request at this time.</p>
-  ${reason ? `<div style="background: #F9E5E8; border: 1px solid #E3E0D8; border-radius: 8px; padding: 16px; margin-bottom: 20px;"><p style="margin: 0; font-style: italic; color: #5A5A5A;">"${reason}"</p></div>` : ""}
-  <p style="color: #4A5568;">We encourage you to explore other talented builders on Stringed Collective who may be a great fit for your project.</p>
-  <p style="color: #9CA3AF; font-size: 0.8rem; margin-top: 32px; border-top: 1px solid #E5E7EB; padding-top: 16px;">- The Stringed Collective Team</p>
-</div>`
+    setError(null);
+    try {
+      const res = await base44.functions.invoke("declineCustomBuildRequest", {
+        requestId: request.id,
+        reason,
       });
+      if (!res.data?.success) {
+        setError(res.data?.error || "Could not decline this request. Please try again.");
+        return;
+      }
+      onDeclined?.();
+      onClose();
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.message || "Could not decline this request. Please try again.");
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
-    onDeclined?.();
-    onClose();
   }
 
   return (
@@ -70,6 +59,8 @@ export default function DeclineRequestModal({ request, profile, onClose, onDecli
             className="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 resize-none"
           />
         </div>
+
+        {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
 
         <div className="flex gap-3">
           <button

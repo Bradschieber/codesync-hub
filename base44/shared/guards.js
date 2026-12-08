@@ -25,6 +25,14 @@ export function hasServiceAuth(req) {
   return typeof header === "string" && header.startsWith("Bearer ");
 }
 
+/**
+ * True for a platform record id (24-char hex). A malformed id makes entity
+ * queries throw instead of returning an empty result, so validate before querying.
+ */
+export function isRecordId(value) {
+  return typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
+}
+
 /** Resolves the end-user caller (or null) plus whether this is a platform invocation. */
 export async function resolveCaller(req, base44) {
   const user = await base44.auth.me().catch(() => null);

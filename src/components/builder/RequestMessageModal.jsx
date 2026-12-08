@@ -10,6 +10,7 @@ export default function RequestMessageModal({ request, profile, user, onClose, o
   const [messages, setMessages] = useState([]);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const bottomRef = useRef(null);
 
@@ -28,49 +29,26 @@ export default function RequestMessageModal({ request, profile, user, onClose, o
 
   async function handleSend(e) {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() || sending) return;
     setSending(true);
-
-    // If this is the builder's first message and request is pending, move to in_discussion
-    const isFirstBuilderMessage = !messages.some(m => m.sender_id === profile.id);
-    if (isFirstBuilderMessage && ["pending"].includes(request.status)) {
-      await base44.entities.CustomBuildRequest.update(request.id, { status: "in_discussion" });
-      onStatusUpdated?.("in_discussion");
+    setError(null);
+    try {
+      const res = await base44.functions.invoke("sendBuilderRequestMessage", {
+        requestId: request.id,
+        body: body.trim(),
+      });
+      if (!res.data?.success) {
+        setError(res.data?.error || "Could not send your message. Please try again.");
+        return;
+      }
+      if (res.data.statusUpdated) onStatusUpdated?.(res.data.statusUpdated);
+      if (res.data.message) setMessages(prev => [...prev, res.data.message]);
+      setBody("");
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.message || "Could not send your message. Please try again.");
+    } finally {
+      setSending(false);
     }
-
-    const msg = await base44.entities.Message.create({
-      sender_id: profile.id,
-      sender_name: profile.business_name || profile.display_name,
-      recipient_id: request.buyer_user_id || request.customer_email,
-      recipient_name: request.customer_name,
-      subject: `Custom Build: ${request.build_type || "Your Request"}`,
-      body: body.trim(),
-      thread_type: "custom_build_request",
-      linked_request_id: request.id,
-      thread_id: request.id,
-    });
-
-    // Also email the buyer
-    await base44.integrations.Core.SendEmail({
-      from_name: "Stringed Collective",
-      to: request.customer_email,
-      subject: `Message from ${profile.business_name || profile.display_name} - Custom Build Discussion`,
-      body: `
-<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background: #FDFBF8; color: #1B2B4B;">
-  <div style="margin-bottom: 20px;"><span style="font-weight: 700;">Stringed</span><span style="letter-spacing: 0.1em;"> Collective</span></div>
-  <h2 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 12px;">Message from ${profile.business_name || profile.display_name}</h2>
-  <p style="color: #4A5568; margin-bottom: 12px;">Hi ${request.customer_name || "there"},</p>
-  <div style="background: #F9E5E8; border-left: 4px solid #9B1B30; padding: 16px; border-radius: 4px; margin-bottom: 20px;">
-    <p style="margin: 0; color: #1A1A1A;">${body.trim()}</p>
-  </div>
-  <p style="color: #4A5568; font-size: 0.9rem;">Log in to your Stringed Collective account to view your custom build request and reply through the platform.</p>
-  <p style="color: #9CA3AF; font-size: 0.8rem; margin-top: 32px; border-top: 1px solid #E5E7EB; padding-top: 16px;">- The Stringed Collective Team</p>
-</div>`
-    });
-
-    setMessages(prev => [...prev, msg]);
-    setBody("");
-    setSending(false);
   }
 
   const builderName = profile.business_name || profile.display_name;
@@ -146,6 +124,7 @@ export default function RequestMessageModal({ request, profile, user, onClose, o
               <Send className="w-4 h-4" />
             </button>
           </div>
+          {error && <p className="text-xs text-red-600 mt-1.5">{error}</p>}
           <p className="text-xs text-stone-400 mt-1.5">The buyer will receive an email notification. Sending a first message moves this request to "In Discussion".</p>
         </form>
       </div>

@@ -205,7 +205,6 @@ export default function DashboardCustomBuilds() {
       {declineTarget && (
         <DeclineRequestModal
           request={declineTarget}
-          profile={profile}
           onClose={() => setDeclineTarget(null)}
           onDeclined={() => { handleDeclined(declineTarget.id); setDeclineTarget(null); }}
         />

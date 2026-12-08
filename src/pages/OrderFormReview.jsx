@@ -37,38 +37,32 @@ function SpecRow({ label, value }) {
   );
 }
 
-function RequestChangesModal({ form, user, onClose, onRequested }) {
+function RequestChangesModal({ form, onClose, onRequested }) {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState(null);
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!message.trim() || sending) return;
     setSending(true);
-    // Update request status to in_discussion
-    await base44.entities.CustomBuildRequest.update(form.custom_build_request_id, { status: "in_discussion" });
-    // Send a message to the builder
-    if (message.trim()) {
-      await base44.entities.Message.create({
-        sender_id: user.id,
-        sender_name: user.full_name,
-        recipient_id: form.builder_id,
-        recipient_name: form.builder_name,
-        subject: `Change Request on Order Form`,
-        body: message.trim(),
-        thread_type: "custom_build_request",
-        linked_request_id: form.custom_build_request_id,
-        thread_id: form.custom_build_request_id,
+    setError(null);
+    try {
+      const res = await base44.functions.invoke("requestOrderFormChanges", {
+        formId: form.id,
+        message: message.trim(),
       });
-      await base44.integrations.Core.SendEmail({
-        from_name: "Stringed Collective",
-        to: form.builder_name,
-        subject: `${user.full_name} has requested changes to the Order Form`,
-        body: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background: #FDFBF8;"><h2>Order Form Change Request</h2><p><strong>${user.full_name}</strong> has reviewed your Custom Build Order Form and is requesting changes.</p><blockquote style="border-left: 4px solid #9B1B30; padding-left: 16px; color: #5A5A5A;">${message}</blockquote><p>Log in to your Builder Dashboard to review the request and create a revised Order Form.</p></div>`
-      });
+      if (!res.data?.success) {
+        setError(res.data?.error || "Could not send your request. Please try again.");
+        return;
+      }
+      onRequested?.(res.data);
+      onClose();
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.message || "Could not send your request. Please try again.");
+    } finally {
+      setSending(false);
     }
-    setSending(false);
-    onRequested?.();
-    onClose();
   }
 
   return (
@@ -84,9 +78,10 @@ function RequestChangesModal({ form, user, onClose, onRequested }) {
           <textarea rows={4} value={message} onChange={e => setMessage(e.target.value)}
             placeholder="e.g. I'd like to change the body wood to mahogany, and adjust the deposit amount..."
             className="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-wine-400 resize-none" />
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-3">
             <button type="button" onClick={onClose} className="flex-1 border border-stone-300 py-2.5 rounded-xl text-sm text-stone-600 font-medium">Cancel</button>
-            <button type="submit" disabled={sending} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
+            <button type="submit" disabled={sending || !message.trim()} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
               style={{ backgroundColor: NAVY }}>{sending ? "Sending..." : "Send Request"}</button>
           </div>
         </form>
@@ -153,7 +148,7 @@ export default function OrderFormReview() {
   const [showDecline, setShowDecline] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [declined, setDeclined] = useState(false);
-  const [changesRequested, setChangesRequested] = useState(false);
+  const [changesRequested, setChangesRequested] = useState(null);
 
   useEffect(() => { loadData(); }, [formId]);
 
@@ -217,7 +212,10 @@ export default function OrderFormReview() {
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
       <CheckCircle className="w-12 h-12 text-blue-500 mx-auto mb-3" />
       <h2 className="text-xl font-bold text-stone-700 mb-2">Change Request Sent</h2>
-      <p className="text-stone-500 mb-4">The builder will review your feedback and may send a revised Order Form.</p>
+      <p className="text-stone-500 mb-2">The builder will review your feedback and may send a revised Order Form.</p>
+      {changesRequested.emailSent === false && (
+        <p className="text-xs text-stone-400 mb-4 max-w-sm">Your request was saved, but the email notification could not be delivered. The builder will still see it in their dashboard.</p>
+      )}
       <Link to={createPageUrl("BuyerCustomBuildRequests")} className="font-semibold underline text-sm" style={{ color: NAVY }}>Back to My Requests</Link>
     </div>
   );
@@ -414,7 +412,7 @@ export default function OrderFormReview() {
       </div>
 
       {showChanges && (
-        <RequestChangesModal form={form} user={user} onClose={() => setShowChanges(false)} onRequested={() => setChangesRequested(true)} />
+        <RequestChangesModal form={form} onClose={() => setShowChanges(false)} onRequested={(result) => setChangesRequested(result || { success: true })} />
       )}
       {showDecline && (
         <DeclineModal form={form} user={user} onClose={() => setShowDecline(false)} onDeclined={() => setDeclined(true)} />
