@@ -142,13 +142,19 @@ Deno.serve(async (req) => {
       console.log('Payment succeeded processed for order:', order.id);
     }
 
-    if (event.type === 'transfer.paid' || event.type === 'transfer.created') {
+    // Stripe no longer sends transfer.paid / transfer.failed.
+    // transfer.created means the payout reached the builder's connected account.
+    if (event.type === 'transfer.created') {
       const transfer = event.data.object;
       if (transfer.metadata?.transfer_instruction_id) {
         const tiId = transfer.metadata.transfer_instruction_id;
         const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ id: tiId });
         if (tiList.length) {
           const ti = tiList[0];
+          // Idempotent: never reprocess a payout that already completed
+          if (ti.status === 'succeeded' && ti.stripe_transfer_id === transfer.id) {
+            return Response.json({ received: true });
+          }
           await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
             status: 'succeeded',
             stripe_transfer_id: transfer.id,
@@ -186,20 +192,33 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (event.type === 'transfer.failed') {
+    // transfer.reversed means Stripe pulled a payout back, so the payout is no longer done
+    if (event.type === 'transfer.reversed') {
       const transfer = event.data.object;
       if (transfer.metadata?.transfer_instruction_id) {
         const tiId = transfer.metadata.transfer_instruction_id;
         const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ id: tiId });
         if (tiList.length) {
           const ti = tiList[0];
-          await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-            status: 'failed',
-            failure_reason: transfer.failure_message || 'Transfer failed',
-          });
-          await base44.asServiceRole.entities.Order.update(ti.order_id, {
-            payout_status: 'payout_failed',
-          });
+          if (ti.status !== 'failed') {
+            const reversedAmount = (transfer.amount_reversed || transfer.amount || 0) / 100;
+            await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+              status: 'failed',
+              failure_reason: `Transfer reversed by Stripe (${reversedAmount.toFixed(2)})`,
+            });
+            await base44.asServiceRole.entities.Order.update(ti.order_id, {
+              payout_status: 'payout_failed',
+            });
+            await base44.asServiceRole.entities.AuditLog.create({
+              event_type: 'TRANSFER_REVERSED',
+              entity_type: 'TransferInstruction',
+              entity_id: ti.id,
+              order_id: ti.order_id,
+              actor_role: 'system',
+              stripe_event_id: event.id,
+              details_json: { stripe_transfer_id: transfer.id, reversed_amount: reversedAmount },
+            });
+          }
         }
       }
     }
