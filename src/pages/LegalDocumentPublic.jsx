@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { calendarDate } from "@/lib/dates";
 import { base44 } from "@/api/base44Client";
 import { FileText } from "lucide-react";
 
@@ -54,7 +55,7 @@ export default function LegalDocumentPublic() {
           <span className="text-xs font-medium" style={{ color: "#7A7A7A" }}>Version {doc.version_number}</span>
           {doc.effective_date && (
             <span className="text-xs" style={{ color: "#9A9A9A" }}>
-              Effective {new Date(doc.effective_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+              Effective {calendarDate(doc.effective_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
             </span>
           )}
         </div>

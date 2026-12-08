@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { calendarDate } from "@/lib/dates";
 import { Truck, CheckCircle2, AlertCircle, ChevronDown, ChevronUp, ExternalLink, Save } from "lucide-react";
 
 const NAVY = "#1B2B4B";
@@ -128,7 +129,7 @@ export default function OrderTrackingManagement({ order, onTrackingUpdated, savi
             </span>
             {order.ship_date && (
               <span className="text-xs text-stone-400">
-                Shipped {new Date(order.ship_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                Shipped {calendarDate(order.ship_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
               </span>
             )}
           </div>

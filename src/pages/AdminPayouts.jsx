@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import {
@@ -136,7 +137,7 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
           <p className="text-xs text-stone-400">
             <span className="font-medium text-stone-600">{order.builder_name}</span>
             {" → "}{order.buyer_name || order.buyer_email}
-            {order.created_date && ` · ${format(new Date(order.created_date), "MMM d, yyyy")}`}
+            {order.created_date && ` · ${format(utcToLocalDate(order.created_date), "MMM d, yyyy")}`}
           </p>
         </div>
         <div className="flex items-center gap-3">

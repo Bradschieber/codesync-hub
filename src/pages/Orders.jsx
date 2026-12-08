@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate, calendarDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import {
@@ -244,7 +245,7 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
           </div>
           <div className="flex flex-col items-end gap-1 flex-shrink-0">
             <p className="font-bold text-sm" style={{ color: AMBER }}>${order.total_amount?.toLocaleString()}</p>
-            <p className="text-xs text-stone-400">{order.created_date ? format(new Date(order.created_date), "MMM d, yyyy") : ""}</p>
+            <p className="text-xs text-stone-400">{order.created_date ? format(utcToLocalDate(order.created_date), "MMM d, yyyy") : ""}</p>
             {expanded ? <ChevronUp className="w-4 h-4 text-stone-400 mt-1" /> : <ChevronDown className="w-4 h-4 text-stone-400 mt-1" />}
           </div>
         </div>
@@ -393,13 +394,13 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
               {order.build_start_date && (
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-stone-400" />
-                  <span>Build starts: <strong>{format(new Date(order.build_start_date), "MMM d, yyyy")}</strong></span>
+                  <span>Build starts: <strong>{format(calendarDate(order.build_start_date), "MMM d, yyyy")}</strong></span>
                 </div>
               )}
               {order.estimated_build_completion_date && (
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-green-500" />
-                  <span>Est. completion: <strong>{format(new Date(order.estimated_build_completion_date), "MMM d, yyyy")}</strong></span>
+                  <span>Est. completion: <strong>{format(calendarDate(order.estimated_build_completion_date), "MMM d, yyyy")}</strong></span>
                 </div>
               )}
             </div>

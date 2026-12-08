@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, Save, Send, ChevronDown, ChevronUp, Loader2, CheckCircle, ImagePlus } from "lucide-react";
@@ -508,7 +509,7 @@ export default function OrderFormEditor() {
             <div><span className="text-xs font-semibold text-stone-400 block">Email</span><span className="text-stone-700">{request.customer_email}</span></div>
             {request.customer_phone && <div><span className="text-xs font-semibold text-stone-400 block">Phone</span><span className="text-stone-700">{request.customer_phone}</span></div>}
             {request.budget_range && <div><span className="text-xs font-semibold text-stone-400 block">Budget Range</span><span className="text-stone-700">{request.budget_range}</span></div>}
-            {request.created_date && <div><span className="text-xs font-semibold text-stone-400 block">Submitted</span><span className="text-stone-700">{new Date(request.created_date).toLocaleDateString()}</span></div>}
+            {request.created_date && <div><span className="text-xs font-semibold text-stone-400 block">Submitted</span><span className="text-stone-700">{utcToLocalDate(request.created_date).toLocaleDateString()}</span></div>}
           </div>
           {request.description && (
             <div className="mb-4">

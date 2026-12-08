@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ShieldCheck, ArrowLeft, Mail, X, Trash2, Inbox, RefreshCw } from "lucide-react";
@@ -151,7 +152,7 @@ export default function AdminContactMessages() {
                 <div className="col-span-5 text-sm truncate" style={{ color: "#4A4A4A" }}>{m.subject}</div>
                 <div className="col-span-2"><StatusBadge status={m.status} /></div>
                 <div className="col-span-1 text-xs text-right" style={{ color: "#B8B4AF" }}>
-                  {new Date(m.created_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  {utcToLocalDate(m.created_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                 </div>
               </button>
             ))}
@@ -168,7 +169,7 @@ export default function AdminContactMessages() {
                 <h3 className="text-lg font-bold mb-1" style={{ color: "#1A1A1A" }}>{selected.subject}</h3>
                 <p className="text-sm" style={{ color: "#5A5A5A" }}>From <span className="font-semibold" style={{ color: "#1A1A1A" }}>{selected.name}</span></p>
                 <a href={`mailto:${selected.email}`} className="text-sm hover:underline" style={{ color: NAVY }}>{selected.email}</a>
-                <p className="text-xs mt-1" style={{ color: "#B8B4AF" }}>{new Date(selected.created_date).toLocaleString()}</p>
+                <p className="text-xs mt-1" style={{ color: "#B8B4AF" }}>{utcToLocalDate(selected.created_date).toLocaleString()}</p>
                 <div className="mt-2"><StatusBadge status={selected.status} /></div>
               </div>
               <button onClick={() => setSelected(null)} className="p-1 hover:opacity-70 flex-shrink-0">

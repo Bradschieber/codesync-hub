@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, RotateCcw, Shield, ChevronDown, ChevronUp, Save } from "lucide-react";
@@ -158,7 +159,7 @@ function ReturnCard({ item, expanded, onToggle, onUpdate, statuses }) {
         <div>
           <p className="text-xs text-stone-400 mb-0.5">{item.buyer_name || item.buyer_email}</p>
           <p className="text-sm font-semibold text-stone-700">{item.product_name}</p>
-          <p className="text-xs text-stone-400 mt-0.5">{item.created_date ? format(new Date(item.created_date), "MMM d, yyyy") : ""}</p>
+          <p className="text-xs text-stone-400 mt-0.5">{item.created_date ? format(utcToLocalDate(item.created_date), "MMM d, yyyy") : ""}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[item.status] || "bg-stone-100 text-stone-500"}`}>
@@ -236,7 +237,7 @@ function ClaimCard({ item, expanded, onToggle, onUpdate, statuses }) {
         <div>
           <p className="text-xs text-stone-400 mb-0.5">{item.buyer_name || item.buyer_email}</p>
           <p className="text-sm font-semibold text-stone-700">{item.product_name}</p>
-          <p className="text-xs text-stone-400 mt-0.5">{item.issue_category} · {item.created_date ? format(new Date(item.created_date), "MMM d, yyyy") : ""}</p>
+          <p className="text-xs text-stone-400 mt-0.5">{item.issue_category} · {item.created_date ? format(utcToLocalDate(item.created_date), "MMM d, yyyy") : ""}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[item.status] || "bg-stone-100 text-stone-500"}`}>

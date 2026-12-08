@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { X, Send, MessageSquare } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
@@ -115,7 +116,7 @@ export default function RequestMessageModal({ request, profile, user, onClose, o
                     )}
                     <p className="leading-relaxed">{msg.body}</p>
                     <p className={`text-xs mt-1 ${isBuilder ? "text-blue-200" : "text-stone-400"}`}>
-                      {msg.created_date ? formatDistanceToNow(new Date(msg.created_date), { addSuffix: true }) : ""}
+                      {msg.created_date ? formatDistanceToNow(utcToLocalDate(msg.created_date), { addSuffix: true }) : ""}
                     </p>
                   </div>
                 </div>

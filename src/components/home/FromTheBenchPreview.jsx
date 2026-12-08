@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ArrowRight, Tag, MapPin, Camera } from "lucide-react";
@@ -102,7 +103,7 @@ function PreviewCard({ update }) {
             )}
           </div>
           <p className="text-xs text-stone-400 flex-shrink-0">
-            {update.created_date ? format(new Date(update.created_date), "MMM d") : ""}
+            {update.created_date ? format(utcToLocalDate(update.created_date), "MMM d") : ""}
           </p>
         </div>
 

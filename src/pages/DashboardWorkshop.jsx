@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, Plus, Pencil, Trash2, Upload, X, Loader2 } from "lucide-react";
@@ -109,7 +110,7 @@ export default function DashboardWorkshop() {
                 <div className="flex items-center justify-between mt-2">
                   <div className="flex items-center gap-2">
                     <p className="text-xs text-stone-400">
-                      {post.created_date ? formatDistanceToNow(new Date(post.created_date), { addSuffix: true }) : ""}
+                      {post.created_date ? formatDistanceToNow(utcToLocalDate(post.created_date), { addSuffix: true }) : ""}
                     </p>
                     {post.is_public && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200">Public</span>

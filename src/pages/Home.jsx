@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { utcToLocalDate } from "@/lib/dates";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { ArrowRight, Guitar, Lock, CreditCard, CheckCircle, MapPin, User, Hammer, Check } from "lucide-react";
@@ -504,7 +505,7 @@ function ProductCard({ product }) {
 function BenchMiniCard({ post }) {
   const [hovered, setHovered] = useState(false);
   const relativeTime = post.created_date
-    ? formatDistanceToNow(new Date(post.created_date), { addSuffix: true })
+    ? formatDistanceToNow(utcToLocalDate(post.created_date), { addSuffix: true })
     : null;
 
   return (

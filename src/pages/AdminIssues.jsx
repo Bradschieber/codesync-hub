@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import {
@@ -138,7 +139,7 @@ function DisputeCard({ dispute, order, payments, auditLogs, onUpdate }) {
           <p className="text-xs text-stone-400 mt-0.5">
             {dispute.buyer_email}
             {dispute.builder_name && ` → ${dispute.builder_name}`}
-            {dispute.created_date && ` · ${format(new Date(dispute.created_date), "MMM d, yyyy")}`}
+            {dispute.created_date && ` · ${format(utcToLocalDate(dispute.created_date), "MMM d, yyyy")}`}
           </p>
         </div>
         <div className="flex items-center gap-2">

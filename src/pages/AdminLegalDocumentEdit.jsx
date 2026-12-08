@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { calendarDate } from "@/lib/dates";
 import { base44 } from "@/api/base44Client";
 import { FileText, ShieldCheck, Save, Globe, ArrowLeft, AlertTriangle, X } from "lucide-react";
 
@@ -63,7 +64,7 @@ function PublishConfirmModal({ doc, form, onConfirm, onCancel, publishing }) {
               <p className="text-xs font-semibold mb-1" style={{ color: "#7A7A7A" }}>Effective Date</p>
               <p className="text-sm font-medium" style={{ color: "#1A1A1A" }}>
                 {form.effective_date
-                  ? new Date(form.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                  ? calendarDate(form.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
                   : "-"}
               </p>
             </div>
@@ -214,7 +215,7 @@ export default function AdminLegalDocumentEdit() {
           </div>
           {form.effective_date && (
             <p className="text-sm mt-1" style={{ color: "#7A7A7A" }}>
-              Effective {new Date(form.effective_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+              Effective {calendarDate(form.effective_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
             </p>
           )}
         </div>

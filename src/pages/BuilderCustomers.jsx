@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, Users, Mail, ShoppingBag, Search, Download } from "lucide-react";
@@ -55,7 +56,7 @@ export default function BuilderCustomers() {
   function exportCSV() {
     const rows = [["Name", "Email", "Orders", "Total Spent", "Last Order"]];
     customers.forEach(c => {
-      rows.push([c.name, c.email, c.orders.length, c.totalSpent.toFixed(2), c.lastOrder ? format(new Date(c.lastOrder), "yyyy-MM-dd") : ""]);
+      rows.push([c.name, c.email, c.orders.length, c.totalSpent.toFixed(2), c.lastOrder ? format(utcToLocalDate(c.lastOrder), "yyyy-MM-dd") : ""]);
     });
     const csv = rows.map(r => r.map(v => `"${v}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -149,7 +150,7 @@ export default function BuilderCustomers() {
                   </td>
                   <td className="px-5 py-3 text-right font-semibold" style={{ color: "#A0692A" }}>${c.totalSpent.toLocaleString()}</td>
                   <td className="px-5 py-3 text-right text-stone-400 hidden md:table-cell">
-                    {c.lastOrder ? format(new Date(c.lastOrder), "MMM d, yyyy") : "-"}
+                    {c.lastOrder ? format(utcToLocalDate(c.lastOrder), "MMM d, yyyy") : "-"}
                   </td>
                 </tr>
               ))}

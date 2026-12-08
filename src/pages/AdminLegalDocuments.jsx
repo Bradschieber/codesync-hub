@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { utcToLocalDate, calendarDate } from "@/lib/dates";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import { FileText, Plus, ExternalLink, ShieldCheck, Copy, Check, Clock, History } from "lucide-react";
@@ -60,7 +61,7 @@ function VersionHistoryModal({ label, versions, onClose }) {
                   <p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>v{v.version_number}</p>
                   {v.effective_date && (
                     <p className="text-xs" style={{ color: "#7A7A7A" }}>
-                      Effective {new Date(v.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      Effective {calendarDate(v.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </p>
                   )}
                 </div>
@@ -203,12 +204,12 @@ export default function AdminLegalDocuments() {
                       <div className="text-xs space-y-0.5">
                         {active.effective_date && (
                           <p style={{ color: "#5A5A5A" }}>
-                            Effective {new Date(active.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            Effective {calendarDate(active.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                           </p>
                         )}
                         {active.updated_date && (
                           <p style={{ color: "#9A9A9A" }}>
-                            Last updated {new Date(active.updated_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            Last updated {utcToLocalDate(active.updated_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                           </p>
                         )}
                       </div>

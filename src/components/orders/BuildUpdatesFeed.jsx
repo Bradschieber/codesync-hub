@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Camera, Video, Tag } from "lucide-react";
 import { format } from "date-fns";
 
@@ -69,7 +70,7 @@ export default function BuildUpdatesFeed({ orderId }) {
                       )}
                     </div>
                     <p className="text-xs text-stone-400 flex-shrink-0">
-                      {u.created_date ? format(new Date(u.created_date), "MMM d, yyyy") : ""}
+                      {u.created_date ? format(utcToLocalDate(u.created_date), "MMM d, yyyy") : ""}
                     </p>
                   </div>
                   {u.description && (

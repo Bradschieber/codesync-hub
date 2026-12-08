@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { calendarDate } from "@/lib/dates";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { CreditCard, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -108,7 +109,7 @@ export default function FinalPaymentForm({ order, user, onFinalPaid }) {
         </div>
         <p className="text-xs" style={{ color: "#8C5E20" }}>
           Your instrument is complete. Pay the final balance to authorize shipment.
-          {dueDate && ` Due by ${format(new Date(dueDate), "MMMM d, yyyy")}.`}
+          {dueDate && ` Due by ${format(calendarDate(dueDate), "MMMM d, yyyy")}.`}
         </p>
       </div>
       <div className="p-5">

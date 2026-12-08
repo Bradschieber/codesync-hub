@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import {
   CreditCard, Truck, DollarSign, AlertTriangle, Shield, FileText,
   CheckCircle2, XCircle, Clock, ChevronDown, ChevronUp, RefreshCw
@@ -110,7 +111,7 @@ export default function OrderTimeline({ orderId }) {
                       </div>
                       <p className="text-xs text-stone-400 mt-0.5">
                         {event.timestamp
-                          ? format(new Date(event.timestamp), "MMM d, yyyy 'at' h:mm a")
+                          ? format(utcToLocalDate(event.timestamp), "MMM d, yyyy 'at' h:mm a")
                           : "Date unknown"}
                       </p>
                     </div>

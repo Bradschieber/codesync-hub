@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate, calendarDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ArrowLeft, ShieldCheck, Search, X, Download, ChevronDown, FileText } from "lucide-react";
@@ -80,8 +81,8 @@ export default function AdminAcceptanceAuditTrail() {
       if (filterType && e.agreement_type !== filterType) return false;
       if (filterRole && e.role_at_acceptance !== filterRole) return false;
       if (filterVersion && e.agreement_version !== filterVersion) return false;
-      if (filterDateFrom && new Date(e.accepted_at_utc) < new Date(filterDateFrom)) return false;
-      if (filterDateTo && new Date(e.accepted_at_utc) > new Date(filterDateTo + "T23:59:59")) return false;
+      if (filterDateFrom && utcToLocalDate(e.accepted_at_utc) < calendarDate(filterDateFrom)) return false;
+      if (filterDateTo && utcToLocalDate(e.accepted_at_utc) > new Date(calendarDate(filterDateTo).setHours(23, 59, 59, 999))) return false;
       return true;
     });
   }, [events, search, filterType, filterRole, filterVersion, filterDateFrom, filterDateTo]);
@@ -255,7 +256,7 @@ export default function AdminAcceptanceAuditTrail() {
                   onClick={() => setExpandedRow(expandedRow === event.id ? null : event.id)}
                 >
                   <div className="text-xs" style={{ color: "#4A4A4A" }}>
-                    {event.accepted_at_utc ? format(new Date(event.accepted_at_utc), "MMM d, yyyy HH:mm") : "-"}
+                    {event.accepted_at_utc ? format(utcToLocalDate(event.accepted_at_utc), "MMM d, yyyy HH:mm") : "-"}
                   </div>
                   <div className="text-xs truncate" style={{ color: "#1A1A1A" }}>{event.email_at_acceptance || "-"}</div>
                   <div>

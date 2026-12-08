@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, X, Check, Hammer, Settings, MessageSquare, FileText, AlertTriangle, Clock, CheckCircle, ChevronDown, ChevronUp } from "lucide-react";
@@ -142,7 +143,7 @@ export default function DashboardCustomBuilds() {
                             <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${statusCfg.bg} ${statusCfg.text}`}>{statusCfg.label}</span>
                           </div>
                           <p className="text-xs text-stone-400">{r.customer_email}{r.customer_phone ? ` · ${r.customer_phone}` : ""}</p>
-                          {r.created_date && <p className="text-xs text-stone-400 mt-0.5">Submitted {formatDistanceToNow(new Date(r.created_date), { addSuffix: true })}</p>}
+                          {r.created_date && <p className="text-xs text-stone-400 mt-0.5">Submitted {formatDistanceToNow(utcToLocalDate(r.created_date), { addSuffix: true })}</p>}
                           {r.budget_range && <p className="text-xs text-stone-500 mt-1">Budget: <strong>{r.budget_range}</strong></p>}
                         </div>
                         {isExpanded ? <ChevronUp className="w-4 h-4 text-stone-400 flex-shrink-0 mt-1" /> : <ChevronDown className="w-4 h-4 text-stone-400 flex-shrink-0 mt-1" />}

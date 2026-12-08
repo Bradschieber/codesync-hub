@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ShoppingBag, ChevronLeft, Package, ChevronDown, ChevronUp, Calendar, Save, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -99,7 +100,7 @@ export default function BuilderOrders() {
                 >
                   <div>
                     <p className="text-xs text-stone-400 mb-0.5">Order #{order.id.slice(-8).toUpperCase()}</p>
-                    <p className="text-sm text-stone-500">{order.created_date ? format(new Date(order.created_date), "MMM d, yyyy") : ""}</p>
+                    <p className="text-sm text-stone-500">{order.created_date ? format(utcToLocalDate(order.created_date), "MMM d, yyyy") : ""}</p>
                     {order.buyer_email && <p className="text-xs text-stone-400 mt-0.5">{order.buyer_name || order.buyer_email}</p>}
                     {order.order_type === "custom" && (
                       <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 font-medium">Custom Build</span>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { formatDistanceToNow } from "date-fns";
 
 export default function StorefrontOnTheBench({ builderId }) {
@@ -78,7 +79,7 @@ export default function StorefrontOnTheBench({ builderId }) {
               )}
               <div className="flex items-center gap-1.5 flex-wrap">
                 <p className="text-xs text-stone-400">
-                  {post.date ? formatDistanceToNow(new Date(post.date), { addSuffix: true }) : ""}
+                  {post.date ? formatDistanceToNow(utcToLocalDate(post.date), { addSuffix: true }) : ""}
                 </p>
                 {post.source === "build_update" && post.tag && (
                   <span className="text-xs text-stone-400">· {post.tag}</span>

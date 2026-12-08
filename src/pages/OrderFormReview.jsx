@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, CheckCircle, MessageSquare, X, FileText, Loader2, AlertTriangle } from "lucide-react";
@@ -251,7 +252,7 @@ export default function OrderFormReview() {
                   {form.status === "sent" ? "Awaiting Your Review" : form.status === "accepted" ? "Accepted" : form.status === "declined" ? "Declined" : form.status}
                 </span>
                 {form.sent_at && (
-                  <span className="text-xs text-stone-400">{new Date(form.sent_at).toLocaleDateString()}</span>
+                  <span className="text-xs text-stone-400">{utcToLocalDate(form.sent_at).toLocaleDateString()}</span>
                 )}
               </div>
               <h1 className="text-xl font-bold text-stone-900 mb-0.5">{form.title || "Custom Build Order Form"}</h1>

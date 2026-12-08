@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { X, Mail, Phone, MapPin, Globe, Music, Clock, DollarSign, Shield, Truck, Calendar, ExternalLink, Pencil } from "lucide-react";
 import { normalizeSocialUrl } from "@/lib/socialLinks";
 import BuilderEditForm from "./BuilderEditForm";
@@ -122,7 +123,7 @@ export default function BuilderDetailDrawer({ builderId, onClose }) {
               {builder.founding_builder && <span className="text-xs font-semibold px-2 py-0.5" style={{ backgroundColor: "#F9E5E8", color: "#7A1526" }}>Founding</span>}
               {builder.is_seller && <span className="text-xs font-semibold px-2 py-0.5" style={{ backgroundColor: "#EEF1F7", color: NAVY }}>Seller</span>}
               <span className="text-xs px-2 py-0.5" style={{ backgroundColor: "#F5F3F0", color: SUBTLE }}>
-                Joined {new Date(builder.created_date).toLocaleDateString()}
+                Joined {utcToLocalDate(builder.created_date).toLocaleDateString()}
               </span>
             </div>
 

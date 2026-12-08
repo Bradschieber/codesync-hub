@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, Hammer, FileText, MessageSquare, ChevronRight } from "lucide-react";
@@ -122,7 +123,7 @@ function RequestCard({ request, latestForm }) {
           <div>
             <p className="font-bold text-stone-800 text-sm">{request.build_type || "Custom Build Request"}</p>
             <p className="text-xs text-stone-400 mt-0.5">
-              {request.created_date ? formatDistanceToNow(new Date(request.created_date), { addSuffix: true }) : ""}
+              {request.created_date ? formatDistanceToNow(utcToLocalDate(request.created_date), { addSuffix: true }) : ""}
             </p>
           </div>
           <span className={`text-xs px-2.5 py-1 rounded-full font-semibold flex-shrink-0 ${statusCfg.bg} ${statusCfg.text}`}>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, Star } from "lucide-react";
@@ -72,7 +73,7 @@ export default function DashboardRatings() {
                 <div className="flex items-start justify-between mb-2">
                   <div>
                     <p className="font-semibold text-stone-700 text-sm">{r.reviewer_name}</p>
-                    <p className="text-xs text-stone-400">{new Date(r.created_date).toLocaleDateString()}</p>
+                    <p className="text-xs text-stone-400">{utcToLocalDate(r.created_date).toLocaleDateString()}</p>
                   </div>
                   <div className="flex">
                     {[1,2,3,4,5].map(n => <Star key={n} className={`w-4 h-4 ${n <= r.rating ? "text-wine-400 fill-wine-400" : "text-stone-300"}`} />)}

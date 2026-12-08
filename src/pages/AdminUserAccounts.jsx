@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { Search, ShieldCheck, ArrowLeft, Trash2, UserX, UserCheck, AlertTriangle, UserPlus, AlertCircle, KeyRound } from "lucide-react";
@@ -221,7 +222,7 @@ export default function AdminUserAccounts() {
                 <div className="col-span-4">
                   <p className="font-semibold text-sm" style={{ color: "#1A1A1A" }}>{u.full_name || "-"}</p>
                   <p className="text-xs mt-0.5" style={{ color: "#9A9A9A" }}>
-                    Joined {u.created_date ? new Date(u.created_date).toLocaleDateString() : "-"}
+                    Joined {u.created_date ? utcToLocalDate(u.created_date).toLocaleDateString() : "-"}
                   </p>
                 </div>
                 <div className="col-span-3 text-sm truncate" style={{ color: "#5A5A5A" }}>{u.email}</div>

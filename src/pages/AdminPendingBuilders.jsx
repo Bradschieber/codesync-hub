@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { Search, ShieldCheck, MapPin, CheckCircle, ArrowLeft, Clock, AlertTriangle } from "lucide-react";
@@ -160,7 +161,7 @@ export default function AdminPendingBuilders() {
                           )}
                         </div>
                         <p className="text-xs mt-1" style={{ color: "#BBBBBB" }}>
-                          Applied {new Date(b.created_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                          Applied {utcToLocalDate(b.created_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
                         </p>
                       </div>
                     </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { utcToLocalDate } from "@/lib/dates";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { Camera } from "lucide-react";
@@ -170,7 +171,7 @@ function BenchCard({ post }) {
   const tagStyle = post.tag ? TAG_COLORS[post.tag] : null;
 
   const relativeTime = post.created_date
-    ? formatDistanceToNow(new Date(post.created_date), { addSuffix: true })
+    ? formatDistanceToNow(utcToLocalDate(post.created_date), { addSuffix: true })
     : null;
 
   return (
