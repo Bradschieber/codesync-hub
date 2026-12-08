@@ -5,6 +5,7 @@ import BuilderAccountFormModal from "../components/builder/BuilderAccountFormMod
 import { useState } from "react";
 
 const NAVY = "#1B2B4B";
+const AMBER = "#9B1B30";
 const COL = "max-w-[760px] mx-auto px-6";
 
 const sections = [
@@ -174,6 +175,15 @@ export default function FounderLetter() {
           <p className="text-base text-gray-500 leading-relaxed">
             A personal note about music, builders, and why this platform exists.
           </p>
+          <Link
+            to={createPageUrl("BuilderLanding")}
+            className="inline-block mt-6 px-5 py-2.5 text-xs font-semibold tracking-wide text-white transition-colors"
+            style={{ backgroundColor: AMBER }}
+            onMouseEnter={e => e.currentTarget.style.backgroundColor = "#7A1526"}
+            onMouseLeave={e => e.currentTarget.style.backgroundColor = AMBER}
+          >
+            See how it works for builders
+          </Link>
         </div>
       </div>
 
@@ -263,6 +273,15 @@ export default function FounderLetter() {
             Create your builder profile and help shape the early future of Stringed Collective.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link
+              to={createPageUrl("BuilderLanding")}
+              className="px-8 py-3.5 text-sm font-semibold text-white transition-colors"
+              style={{ backgroundColor: AMBER }}
+              onMouseEnter={e => e.currentTarget.style.backgroundColor = "#7A1526"}
+              onMouseLeave={e => e.currentTarget.style.backgroundColor = AMBER}
+            >
+              See how it works for builders
+            </Link>
             <button
               onClick={() => setModalOpen(true)}
               className="px-8 py-3.5 text-sm font-semibold text-white transition-colors"
