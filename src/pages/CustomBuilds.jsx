@@ -17,16 +17,12 @@ export default function CustomBuilds() {
 
   async function loadData() {
     try { const u = await base44.auth.me(); setUser(u); } catch {}
-    const data = await base44.entities.CustomBuildListing.filter({ is_published: true }, "-created_date", 100);
-    // A listing only shows while its builder still offers custom builds; nothing is deleted, so
-    // turning custom builds back on restores it exactly as the builder left it.
-    const builderIds = [...new Set(data.map(l => l.builder_id).filter(Boolean))];
-    const profiles = builderIds.length
-      ? (await base44.functions.invoke("getPublicBuilders", { ids: builderIds, limit: 500 })).data?.builders || []
-      : [];
-    const openBuilderIds = new Set(profiles.filter(p => p.offers_custom_builds === true).map(p => p.id));
+    // Listings come from the sanitized public function: only published listings from approved,
+    // live storefronts that still offer custom builds. Listing records are not readable directly.
+    const res = await base44.functions.invoke("getPublicCustomBuildListings", {});
+    const profiles = res.data?.builders || [];
     setAcceptingIds(new Set(profiles.filter(p => p.accepting_custom_requests === true).map(p => p.id)));
-    setListings(data.filter(l => openBuilderIds.has(l.builder_id)));
+    setListings(res.data?.listings || []);
     setLoading(false);
   }
 

@@ -9,9 +9,9 @@ export default function RequestQuoteModal({ builder, user, onClose }) {
 
   useEffect(() => {
     async function loadSpecOptions() {
-      const listings = await base44.entities.CustomBuildListing.filter({ builder_id: builder.id }, "-created_date", 1);
-      if (listings.length > 0) setBuilderSpecOptions(listings[0].available_spec_options || {});
-      else setBuilderSpecOptions({});
+      // Buyers read the builder's offered options through the sanitized public listing function.
+      const res = await base44.functions.invoke("getPublicCustomBuildListings", { builder_id: builder.id });
+      setBuilderSpecOptions(res.data?.listings?.[0]?.available_spec_options || {});
     }
     loadSpecOptions();
   }, [builder.id]);

@@ -69,6 +69,8 @@ export const PUBLIC_BUILDER_FIELDS = [
   "introduction_video_title",
   "storefront_layout",
   "storefront_color_scheme",
+  // Exposed so callers can see why a storefront is or is not public.
+  "storefront_live",
 ];
 
 // A storefront is public only once it is approved, switched live by an admin, and not hidden.
