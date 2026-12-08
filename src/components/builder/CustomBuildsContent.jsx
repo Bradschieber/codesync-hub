@@ -127,17 +127,29 @@ export default function CustomBuildsContent({ builder, onRequestQuote }) {
       )}
 
       {/* CTA */}
-      <button
-        onClick={onRequestQuote}
-        className="font-semibold px-5 py-2.5 text-sm text-white rounded-lg transition-colors mb-2"
-        style={{ backgroundColor: "#9B1B30" }}
-        onMouseEnter={e => e.currentTarget.style.backgroundColor = "#7A1526"}
-        onMouseLeave={e => e.currentTarget.style.backgroundColor = "#9B1B30"}
-      >
-        Request Custom Build
-      </button>
+      {builder.accepting_custom_requests ? (
+        <button
+          onClick={onRequestQuote}
+          className="font-semibold px-5 py-2.5 text-sm text-white rounded-lg transition-colors mb-2"
+          style={{ backgroundColor: "#9B1B30" }}
+          onMouseEnter={e => e.currentTarget.style.backgroundColor = "#7A1526"}
+          onMouseLeave={e => e.currentTarget.style.backgroundColor = "#9B1B30"}
+        >
+          Request Custom Build
+        </button>
+      ) : (
+        <button
+          disabled
+          className="font-semibold px-5 py-2.5 text-sm rounded-lg mb-2 cursor-not-allowed"
+          style={{ backgroundColor: "#E5E2DD", color: "#9A9A9A" }}
+        >
+          Request Custom Build
+        </button>
+      )}
       <p className="text-xs text-stone-500 mt-2">
-        Share your specs and discuss details with the builder through Stringed Collective.
+        {builder.accepting_custom_requests
+          ? "Share your specs and discuss details with the builder through Stringed Collective."
+          : "This builder isn't set up to accept custom build requests yet."}
       </p>
     </div>
   );

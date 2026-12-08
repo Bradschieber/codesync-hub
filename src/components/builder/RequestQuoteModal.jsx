@@ -26,18 +26,24 @@ export default function RequestQuoteModal({ builder, user, onClose }) {
   });
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true);
-    await base44.entities.CustomBuildRequest.create({
-      ...form,
-      builder_id: builder.id,
-      buyer_user_id: user?.id || "",
-    });
-    track.buyer.customBuildRequestSubmitted({ builder_id: builder.id, instrument_category: form.specifications?.instrumentCategory });
+    setError("");
+    try {
+      const res = await base44.functions.invoke("createCustomBuildRequest", { ...form, builderId: builder.id });
+      if (res.data?.success) {
+        track.buyer.customBuildRequestSubmitted({ builder_id: builder.id, instrument_category: form.specifications?.instrumentCategory });
+        setSubmitted(true);
+      } else {
+        setError(res.data?.error || "Could not send your request. Please try again.");
+      }
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.data?.error || err?.message || "Could not send your request. Please try again.");
+    }
     setSaving(false);
-    setSubmitted(true);
   }
 
   return (
@@ -173,6 +179,10 @@ export default function RequestQuoteModal({ builder, user, onClose }) {
                 <div className="text-xs text-stone-400 py-4 text-center bg-stone-50 rounded-xl border border-stone-200">Select an instrument category above to see relevant specification options.</div>
               )}
             </div>
+
+            {error && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{error}</div>
+            )}
 
             <div className="flex gap-3 pt-2">
               <button type="button" onClick={onClose} className="flex-1 border border-stone-300 text-stone-600 py-2.5 rounded-xl text-sm font-medium">

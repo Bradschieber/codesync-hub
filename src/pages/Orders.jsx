@@ -355,8 +355,12 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
                 </div>
                 {order.deposit_amount > 0 && (
                   <div className="flex justify-between px-4 py-3 text-sm">
-                    <span className="text-stone-500">Deposit Paid</span>
-                    <span className="font-semibold text-green-600">−${order.deposit_amount.toLocaleString()}</span>
+                    <span className="text-stone-500">{order.deposit_amount_paid > 0 ? "Deposit Paid" : "Deposit Due"}</span>
+                    {order.deposit_amount_paid > 0 ? (
+                      <span className="font-semibold text-green-600">−${order.deposit_amount_paid.toLocaleString()}</span>
+                    ) : (
+                      <span className="font-semibold" style={{ color: AMBER }}>${order.deposit_amount.toLocaleString()}</span>
+                    )}
                   </div>
                 )}
                 {order.deposit_amount > 0 && (

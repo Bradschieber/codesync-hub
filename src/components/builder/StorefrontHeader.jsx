@@ -160,16 +160,24 @@ export default function StorefrontHeader({ builder, avgRating, reviewCount, orde
           </div>
           <div className="flex flex-wrap gap-3">
             {builder.offers_custom_builds && (
-              <button
-                onClick={onRequestQuote}
-                className="px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-colors"
-                style={{ backgroundColor: NAVY }}
-                onMouseEnter={e => e.currentTarget.style.backgroundColor = "#152038"}
-                onMouseLeave={e => e.currentTarget.style.backgroundColor = NAVY}
-              >
-                <Hammer className="w-4 h-4 inline mr-1.5 -mt-0.5" />
-                Request Custom Build
-              </button>
+              <div className="flex flex-col items-start gap-1.5">
+                <button
+                  onClick={onRequestQuote}
+                  disabled={!builder.accepting_custom_requests}
+                  className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors ${builder.accepting_custom_requests ? "text-white" : "cursor-not-allowed"}`}
+                  style={builder.accepting_custom_requests
+                    ? { backgroundColor: NAVY }
+                    : { backgroundColor: "rgba(255,255,255,0.18)", color: "#E8ECF2" }}
+                  onMouseEnter={e => builder.accepting_custom_requests && (e.currentTarget.style.backgroundColor = "#152038")}
+                  onMouseLeave={e => builder.accepting_custom_requests && (e.currentTarget.style.backgroundColor = NAVY)}
+                >
+                  <Hammer className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                  Request Custom Build
+                </button>
+                {!builder.accepting_custom_requests && (
+                  <span className="text-xs text-white/70">Not accepting custom build requests yet.</span>
+                )}
+              </div>
             )}
             {!builder.offers_custom_builds && hasProducts && (
               <button

@@ -11,6 +11,7 @@ export default function CustomBuilds() {
   const [loading, setLoading] = useState(true);
   const [selectedListing, setSelectedListing] = useState(null);
   const [user, setUser] = useState(null);
+  const [acceptingIds, setAcceptingIds] = useState(new Set());
 
   useEffect(() => { loadData(); }, []);
 
@@ -24,6 +25,7 @@ export default function CustomBuilds() {
       ? (await base44.functions.invoke("getPublicBuilders", { ids: builderIds, limit: 500 })).data?.builders || []
       : [];
     const openBuilderIds = new Set(profiles.filter(p => p.offers_custom_builds === true).map(p => p.id));
+    setAcceptingIds(new Set(profiles.filter(p => p.accepting_custom_requests === true).map(p => p.id)));
     setListings(data.filter(l => openBuilderIds.has(l.builder_id)));
     setLoading(false);
   }
@@ -95,15 +97,30 @@ export default function CustomBuilds() {
                       <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {listing.estimated_build_time}</span>
                     )}
                   </div>
-                  <button
-                    onClick={() => setSelectedListing(listing)}
-                    className="w-full font-semibold py-3 text-sm text-white transition-colors"
-                    style={{ backgroundColor: NAVY }}
-                    onMouseEnter={e => e.currentTarget.style.backgroundColor = "#152038"}
-                    onMouseLeave={e => e.currentTarget.style.backgroundColor = NAVY}
-                  >
-                    Request This Build
-                  </button>
+                  {acceptingIds.has(listing.builder_id) ? (
+                    <button
+                      onClick={() => setSelectedListing(listing)}
+                      className="w-full font-semibold py-3 text-sm text-white transition-colors"
+                      style={{ backgroundColor: NAVY }}
+                      onMouseEnter={e => e.currentTarget.style.backgroundColor = "#152038"}
+                      onMouseLeave={e => e.currentTarget.style.backgroundColor = NAVY}
+                    >
+                      Request This Build
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        disabled
+                        className="w-full font-semibold py-3 text-sm cursor-not-allowed"
+                        style={{ backgroundColor: "#E5E2DD", color: "#9A9A9A" }}
+                      >
+                        Request This Build
+                      </button>
+                      <p className="text-xs mt-2" style={{ color: "#8A8A8A" }}>
+                        This builder isn't set up to accept custom build requests yet.
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -132,17 +149,29 @@ function CustomBuildRequestModal({ listing, user, onClose }) {
     timeline_preference: "",
   });
   const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit(e) {
     e.preventDefault();
-    await base44.entities.CustomBuildRequest.create({
-      ...form,
-      builder_id: listing.builder_id,
-      listing_id: listing.id,
-      build_type: listing.instrument_type,
-      status: "pending",
-    });
-    setSubmitted(true);
+    setSaving(true);
+    setError("");
+    try {
+      const res = await base44.functions.invoke("createCustomBuildRequest", {
+        ...form,
+        builderId: listing.builder_id,
+        listing_id: listing.id,
+        build_type: listing.instrument_type,
+      });
+      if (res.data?.success) {
+        setSubmitted(true);
+      } else {
+        setError(res.data?.error || "Could not send your request. Please try again.");
+      }
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.data?.error || err?.message || "Could not send your request. Please try again.");
+    }
+    setSaving(false);
   }
 
   const inputClass = "w-full border px-3 py-2.5 text-sm focus:outline-none";
@@ -211,11 +240,14 @@ function CustomBuildRequestModal({ listing, user, onClose }) {
                 </select>
               </div>
             </div>
-            <button type="submit" className="w-full font-semibold py-3 text-sm text-white transition-colors" style={{ backgroundColor: NAVY }}
-              onMouseEnter={e => e.currentTarget.style.backgroundColor = "#152038"}
-              onMouseLeave={e => e.currentTarget.style.backgroundColor = NAVY}
+            {error && (
+              <div className="p-3 text-sm" style={{ backgroundColor: "#FDECEE", color: "#9B1B30" }}>{error}</div>
+            )}
+            <button type="submit" disabled={saving} className="w-full font-semibold py-3 text-sm text-white transition-colors disabled:opacity-60" style={{ backgroundColor: NAVY }}
+              onMouseEnter={e => !saving && (e.currentTarget.style.backgroundColor = "#152038")}
+              onMouseLeave={e => !saving && (e.currentTarget.style.backgroundColor = NAVY)}
             >
-              Submit Request
+              {saving ? "Sending..." : "Submit Request"}
             </button>
           </form>
         )}

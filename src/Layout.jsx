@@ -175,6 +175,9 @@ export default function Layout({ children, currentPageName }) {
                             <Link to={createPageUrl("Orders")} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900">
                               <ShoppingCart className="w-4 h-4" /> Orders
                             </Link>
+                            <Link to={createPageUrl("BuyerCustomBuildRequests")} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900">
+                              <Hammer className="w-4 h-4" /> My Custom Build Requests
+                            </Link>
                             <Link to={createPageUrl("Wishlist")} onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900">
                               <Heart className="w-4 h-4" /> Wishlist
                             </Link>

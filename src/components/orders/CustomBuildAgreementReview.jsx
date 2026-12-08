@@ -10,27 +10,33 @@ export default function CustomBuildAgreementReview({ order, builder, onAgreement
   const [policyOpen, setPolicyOpen] = useState(false);
   const [error, setError] = useState("");
 
+  // Amounts come from the order itself, priced when the order was created
   const gross = order.total_gross_amount || order.total_amount || 0;
-  const depositPercent = builder?.deposit_percent || 0;
-  const depositFixed = builder?.deposit_fixed_amount || 0;
-  const depositType = builder?.deposit_type || "percent";
-  const estimatedDeposit = depositType === "percent"
-    ? Math.round(gross * (depositPercent / 100) * 100) / 100
-    : depositFixed;
-  const estimatedFinal = gross - estimatedDeposit;
+  const depositAmount = order.deposit_amount || 0;
+  const finalBalance = order.final_balance_amount != null
+    ? order.final_balance_amount
+    : Math.max(gross - depositAmount, 0);
 
   async function handleAccept() {
     if (!agreed) return;
     setAccepting(true);
     setError("");
 
-    const res = await base44.functions.invoke("createCustomBuildAgreement", { orderId: order.id });
-    if (res.data?.success) {
-      onAgreementAccepted?.(res.data);
-    } else {
-      setError(res.data?.error || "Failed to accept agreement.");
+    try {
+      const res = await base44.functions.invoke("createCustomBuildAgreement", { orderId: order.id });
+      if (res.data?.success) {
+        onAgreementAccepted?.(res.data);
+      } else {
+        setError(res.data?.error || "Failed to accept agreement.");
+      }
+    } catch (err) {
+      setError(
+        err?.response?.data?.error || err?.data?.error || err?.message ||
+        "Failed to accept agreement. Please try again."
+      );
+    } finally {
+      setAccepting(false);
     }
-    setAccepting(false);
   }
 
   if (order.current_status === "agreement_accepted" || order.purchase_agreement_signed) {
@@ -63,14 +69,12 @@ export default function CustomBuildAgreementReview({ order, builder, onAgreement
             <span className="font-semibold">${gross.toLocaleString()}</span>
           </div>
           <div className="flex justify-between px-4 py-2.5">
-            <span className="text-stone-500">
-              Deposit Required ({depositType === "percent" ? `${depositPercent}%` : "Fixed"})
-            </span>
-            <span className="font-semibold text-wine-700">${estimatedDeposit.toLocaleString()}</span>
+            <span className="text-stone-500">Deposit Due Now</span>
+            <span className="font-semibold text-wine-700">${depositAmount.toLocaleString()}</span>
           </div>
           <div className="flex justify-between px-4 py-2.5">
             <span className="text-stone-500">Final Balance (due at completion)</span>
-            <span className="font-semibold">${estimatedFinal.toLocaleString()}</span>
+            <span className="font-semibold">${finalBalance.toLocaleString()}</span>
           </div>
         </div>
 

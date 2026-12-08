@@ -270,15 +270,22 @@ export default function BuilderProfile() {
             </div>
             <button
               onClick={() => setShowQuoteModal(true)}
-              className="px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-colors"
-              style={{ backgroundColor: "#1B2B4B" }}
-              onMouseEnter={e => e.currentTarget.style.backgroundColor = "#152038"}
-              onMouseLeave={e => e.currentTarget.style.backgroundColor = "#1B2B4B"}
+              disabled={!builder.accepting_custom_requests}
+              className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors ${builder.accepting_custom_requests ? "text-white" : "cursor-not-allowed"}`}
+              style={builder.accepting_custom_requests
+                ? { backgroundColor: "#1B2B4B" }
+                : { backgroundColor: "#E5E2DD", color: "#9A9A9A" }}
+              onMouseEnter={e => builder.accepting_custom_requests && (e.currentTarget.style.backgroundColor = "#152038")}
+              onMouseLeave={e => builder.accepting_custom_requests && (e.currentTarget.style.backgroundColor = "#1B2B4B")}
             >
               <Hammer className="w-4 h-4 inline mr-1.5 -mt-0.5" />
               Request Custom Build
             </button>
-            <p className="text-xs text-stone-400 mt-2">Share your specs and discuss details with the builder through Stringed Collective.</p>
+            <p className="text-xs text-stone-400 mt-2">
+              {builder.accepting_custom_requests
+                ? "Share your specs and discuss details with the builder through Stringed Collective."
+                : "This builder isn't set up to accept custom build requests yet."}
+            </p>
             {isOwner && (builder.custom_build_examples || []).length === 0 && (
               <div className="mt-4">
                 <StorefrontReminder

@@ -88,6 +88,15 @@ export function toPublicBuilder(profile, { isOwner = false, isAdmin = false } = 
   }
   builder.is_approved = isOwner || isAdmin ? profile.is_approved === true : true;
   builder.storefront_hidden = isOwner || isAdmin ? profile.storefront_hidden === true : false;
+  // Custom build requests need an approved storefront and payments that can be collected
+  builder.accepting_custom_requests = !!(
+    profile.offers_custom_builds === true &&
+    profile.is_seller === true &&
+    profile.is_approved === true &&
+    profile.storefront_hidden !== true &&
+    profile.stripe_payouts_enabled === true &&
+    profile.stripe_onboarding_status === 'complete'
+  );
   if (isOwner) builder.is_owner = true;
   if (isAdmin) builder.is_admin = true;
   return builder;

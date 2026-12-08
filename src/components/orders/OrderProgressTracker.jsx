@@ -6,6 +6,15 @@ const AMBER = "#9B1B30";
 
 // For custom orders, determine which step is currently active
 // The synthetic "awaiting_final_payment" step sits between build_complete and preparing_to_ship
+const CUSTOM_STEP_KEYS = new Set(CUSTOM_STATUSES.map(s => s.key));
+
+// current_status values that belong to the first tracked step
+const CUSTOM_STEP_ALIASES = {
+  agreement_pending:  "order_confirmed",
+  agreement_accepted: "order_confirmed",
+  deposit_pending:    "order_confirmed",
+};
+
 function getCustomActiveKey(order) {
   if (
     order.fulfillment_status === "build_complete" &&
@@ -13,13 +22,15 @@ function getCustomActiveKey(order) {
   ) {
     return "awaiting_final_payment";
   }
-  return order.fulfillment_status;
+  if (CUSTOM_STEP_KEYS.has(order.fulfillment_status)) return order.fulfillment_status;
+  return CUSTOM_STEP_ALIASES[order.current_status] || order.current_status || order.fulfillment_status;
 }
 
 // Given an active key, return the "effective" index in the steps array
 // For custom: if preparing_to_ship+ we treat awaiting_final_payment as done too
 function getActiveIndex(steps, activeKey) {
-  return steps.findIndex(s => s.key === activeKey);
+  const idx = steps.findIndex(s => s.key === activeKey);
+  return idx >= 0 ? idx : 0;
 }
 
 export default function OrderProgressTracker({ order }) {
@@ -105,7 +116,7 @@ export default function OrderProgressTracker({ order }) {
       <p className="text-xs mt-1" style={{ color: "#7A7A7A" }}>
         Step {Math.max(currentIndex + 1, 1)} of {steps.length} -{" "}
         <span style={{ color: AMBER, fontWeight: 600 }}>
-          {steps[currentIndex]?.label || "Unknown"}
+          {steps[currentIndex]?.label}
         </span>
       </p>
     </div>
