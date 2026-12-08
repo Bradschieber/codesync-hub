@@ -1,0 +1,40 @@
+{
+  "name": "Sync Product Storefront Live",
+  "description": "Copies the builder's storefront_live switch onto each new product, so product access follows the storefront. Builders cannot set the field themselves.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "Product",
+      "events": [
+        "create"
+      ]
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sync_product_storefront_live",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "sync_product": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "syncProductStorefrontLive",
+            "args": {
+              "product_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Copy the builder's live switch",
+            "description": "Mirrors the storefront switch onto the new product"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { resolveCaller, isRecordId } from '../../shared/guards.js';
+import { prelaunchBlocks, prelaunchResponse } from '../../shared/prelaunch.js';
 
 // Buyers may request a custom build only from a live storefront whose payments are ready.
 const REQUEST_FIELDS = [
@@ -20,6 +21,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const { user } = await resolveCaller(req, base44);
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    // Pre-launch: custom build requests are closed to everyone except admins.
+    if (await prelaunchBlocks(base44, user)) return prelaunchResponse();
 
     const body = await req.json().catch(() => ({}));
     const builderId = body.builderId || body.builder_id;

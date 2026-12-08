@@ -10,11 +10,20 @@ export default async function (req) {
     const size = Math.min(Math.max(Number(limit) || 50, 1), 200);
     const svc = base44.asServiceRole.entities;
 
-    const { items: hiddenProfiles } = await svc.UserProfile.filter(
-      { is_seller: true, storefront_hidden: true },
+    // Only posts from storefronts that are approved, switched live and not hidden.
+    const { items: sellerProfiles } = await svc.UserProfile.filter(
+      { is_seller: true },
       { limit: 500 }
     );
-    const hidden = new Set(hiddenProfiles.map((profile) => profile.id));
+    const visible = new Set(
+      sellerProfiles
+        .filter((profile) =>
+          profile.is_approved === true &&
+          profile.storefront_live === true &&
+          profile.storefront_hidden !== true
+        )
+        .map((profile) => profile.id)
+    );
 
     const query = { is_public: true };
     if (builder_id) query.builder_id = builder_id;
@@ -27,8 +36,8 @@ export default async function (req) {
     ]);
 
     return Response.json({
-      updates: updates.items.filter((u) => !hidden.has(u.builder_id)).map(toPublicBuildUpdate),
-      posts: posts.items.filter((p) => !hidden.has(p.builder_id)).map(toPublicWorkshopPost),
+      updates: updates.items.filter((u) => visible.has(u.builder_id)).map(toPublicBuildUpdate),
+      posts: posts.items.filter((p) => visible.has(p.builder_id)).map(toPublicWorkshopPost),
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

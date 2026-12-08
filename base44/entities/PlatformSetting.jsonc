@@ -1,0 +1,41 @@
+{
+  "name": "PlatformSetting",
+  "type": "object",
+  "properties": {
+    "config_key": {
+      "type": "string",
+      "default": "default",
+      "description": "Singleton key. The live record uses 'default'."
+    },
+    "prelaunch_mode": {
+      "type": "boolean",
+      "default": true,
+      "description": "While on, signed-out visitors see the Coming Soon page, checkout and custom build requests are admin-only on the server, and every page except BuilderLanding, FounderLetter and the legal pages is noindex."
+    }
+  },
+  "required": [
+    "config_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

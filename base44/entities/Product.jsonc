@@ -60,6 +60,18 @@
       ],
       "default": "available"
     },
+    "storefront_live": {
+      "type": "boolean",
+      "default": false,
+      "description": "Mirror of the builder's storefront_live switch, kept in step server-side by the admin toggle and the product sync. Admin-writable only; builders can never set it.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
     "listing_visibility_state": {
       "type": "string",
       "enum": [
@@ -483,7 +495,24 @@
     "price"
   ],
   "rls": {
-    "read": {},
+    "read": {
+      "$or": [
+        {
+          "data.storefront_live": true
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.builder_id": "{{user.data.builder_profile_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
     "create": {
       "$or": [
         {

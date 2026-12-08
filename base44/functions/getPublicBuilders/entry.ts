@@ -6,7 +6,7 @@ export default async function (req) {
     const base44 = createClientFromRequest(req);
     const { ids, featured, limit } = await req.json().catch(() => ({}));
 
-    const query = { is_seller: true, is_approved: true, storefront_hidden: { $ne: true } };
+    const query = { is_seller: true, is_approved: true, storefront_live: true, storefront_hidden: { $ne: true } };
     if (Array.isArray(ids) && ids.length > 0) query.id = { $in: ids.slice(0, 500) };
     if (featured === true) query.is_featured = true;
 

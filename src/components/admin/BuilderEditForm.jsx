@@ -62,6 +62,7 @@ function ToggleField({ label, checked, onChange }) {
 export default function BuilderEditForm({ builder, onSaved, onCancel }) {
   const [form, setForm] = useState({ ...builder });
   const [saving, setSaving] = useState(false);
+  const [liveSaving, setLiveSaving] = useState(false);
   const [error, setError] = useState(null);
 
   function setField(key, value) {
@@ -105,6 +106,21 @@ export default function BuilderEditForm({ builder, onSaved, onCancel }) {
       setError(e?.response?.data?.detail || e?.message || "Failed to save. Please try again.");
     }
     setSaving(false);
+  }
+
+  // Applies immediately (not on Save) so the switch and the builder's products never drift apart.
+  async function handleToggleLive() {
+    if (liveSaving) return;
+    const next = !form.storefront_live;
+    setLiveSaving(true);
+    setError(null);
+    try {
+      await base44.functions.invoke("adminSetStorefrontLive", { profile_id: builder.id, storefront_live: next });
+      setField("storefront_live", next);
+    } catch (e) {
+      setError(e?.response?.data?.error || e?.message || "Could not change the storefront live switch.");
+    }
+    setLiveSaving(false);
   }
 
   return (
@@ -151,6 +167,15 @@ export default function BuilderEditForm({ builder, onSaved, onCancel }) {
           <ToggleField label="Verified" checked={!!form.is_verified} onChange={v => setField("is_verified", v)} />
           <ToggleField label="Featured Builder" checked={!!form.is_featured} onChange={v => setField("is_featured", v)} />
           <ToggleField label="Founding Builder" checked={!!form.founding_builder} onChange={v => setField("founding_builder", v)} />
+          <ToggleField
+            label={liveSaving ? "Storefront live (saving...)" : "Storefront live"}
+            checked={!!form.storefront_live}
+            onChange={handleToggleLive}
+          />
+          <p className="sm:col-span-2 text-xs leading-relaxed" style={{ color: LABEL }}>
+            Public only when the storefront is approved and live. Switching it on or off updates
+            every one of this builder's listings.
+          </p>
         </EditGroup>
       </div>
 

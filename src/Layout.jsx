@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { ShoppingCart, Menu, X, User, Heart, LogOut, LayoutDashboard, ChevronDown, Hammer } from "lucide-react";
 import CartModal from "./components/marketplace/CartModal";
 import BuilderAccountFormModal from "./components/builder/BuilderAccountFormModal";
+import PrelaunchGate from "./components/prelaunch/PrelaunchGate";
 import { track } from "@/lib/analytics";
 
 export default function Layout({ children, currentPageName }) {
@@ -17,6 +18,7 @@ export default function Layout({ children, currentPageName }) {
   const [cartCount, setCartCount] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [builderModalOpen, setBuilderModalOpen] = useState(false);
+  const [userLoading, setUserLoading] = useState(true);
   const location = useLocation();
 
   useEffect(() => { loadUser(); }, [authUser, location.pathname]);
@@ -37,6 +39,8 @@ export default function Layout({ children, currentPageName }) {
     } catch {
       setUser(null);
       setProfile(null);
+    } finally {
+      setUserLoading(false);
     }
   }
 
@@ -255,7 +259,9 @@ export default function Layout({ children, currentPageName }) {
 
       {/* Page Content */}
       <main onClick={() => setUserMenuOpen(false)}>
-        {children}
+        <PrelaunchGate user={user} userLoading={userLoading}>
+          {children}
+        </PrelaunchGate>
       </main>
 
       {/* Footer */}

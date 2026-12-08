@@ -177,7 +177,10 @@ export default function BuilderOnboarding() {
         ...extraFields,
       };
       if (profile) {
-        const updated = await base44.entities.UserProfile.update(profile.id, { ...form, ...onboardingMeta });
+        // storefront_live is admin-only and never part of a builder's own save.
+        const payload = { ...form, ...onboardingMeta };
+        delete payload.storefront_live;
+        const updated = await base44.entities.UserProfile.update(profile.id, payload);
         setProfile(updated);
         return updated;
       } else {

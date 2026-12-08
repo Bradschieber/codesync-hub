@@ -108,7 +108,10 @@ export default function BuilderChecklistItem() {
   async function save(extra = {}) {
     setSaving(true);
     try {
-      await base44.entities.UserProfile.update(profile.id, { ...form, ...extra });
+      // storefront_live is admin-only and never part of a builder's own save.
+      const payload = { ...form, ...extra };
+      delete payload.storefront_live;
+      await base44.entities.UserProfile.update(profile.id, payload);
       navigate("/Dashboard");
     } finally {
       setSaving(false);
@@ -132,10 +135,9 @@ export default function BuilderChecklistItem() {
         },
         sourceScreen: "Dashboard/ChecklistPolicies",
       });
-      await base44.entities.UserProfile.update(profile.id, {
-        ...form,
-        policies_confirmed_at: new Date().toISOString(),
-      });
+      const policiesPayload = { ...form, policies_confirmed_at: new Date().toISOString() };
+      delete policiesPayload.storefront_live;
+      await base44.entities.UserProfile.update(profile.id, policiesPayload);
       navigate("/Dashboard");
     } finally {
       setSaving(false);
@@ -167,13 +169,15 @@ export default function BuilderChecklistItem() {
     setPhoneError(null);
     setSaving(true);
     try {
-      await base44.entities.UserProfile.update(profile.id, {
+      const prefsPayload = {
         ...form,
         notification_phone: phone,
         notification_prefs_saved_at: new Date().toISOString(),
         sms_welcome_failed_at: null,
         sms_welcome_error: null,
-      });
+      };
+      delete prefsPayload.storefront_live;
+      await base44.entities.UserProfile.update(profile.id, prefsPayload);
       if (wantsSms && phone) {
         const sms = await sendSmsWelcome({
           phone,

@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { calculateTaxForAddress, TaxCalculationError } from '../../shared/stripeTax.js';
 import { computeBuilderNet, computePlatformFee } from '../../shared/payouts.js';
+import { prelaunchBlocks, prelaunchResponse } from '../../shared/prelaunch.js';
 
 const SHIPPO_API_KEY = Deno.env.get('SHIPPO_API_KEY');
 
@@ -24,6 +25,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    // Pre-launch: checkout is closed to everyone except admins.
+    if (await prelaunchBlocks(base44, user)) return prelaunchResponse();
 
     const { items, shipping_address, shippo_rate_object_id } = await req.json();
 

@@ -31,6 +31,8 @@ import AdminAnalytics from './pages/AdminAnalytics';
 import AdminContactMessages from './pages/AdminContactMessages';
 import BuilderQuickStartGuide from './pages/BuilderQuickStartGuide';
 import BuilderChecklistItem from './pages/BuilderChecklistItem';
+import AdminSettings from './pages/AdminSettings';
+import NoindexMeta from './components/prelaunch/NoindexMeta';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -82,6 +84,7 @@ const AuthenticatedApp = () => {
       <Route path="/DashboardWorkshop" element={<LayoutWrapper currentPageName="DashboardWorkshop"><DashboardWorkshop /></LayoutWrapper>} />
       <Route path="/BuilderOnboarding" element={<BuilderOnboarding />} />
       <Route path="/BuilderChecklistItem" element={<LayoutWrapper currentPageName="BuilderChecklistItem"><BuilderChecklistItem /></LayoutWrapper>} />
+      <Route path="/AdminSettings" element={<LayoutWrapper currentPageName="AdminSettings"><AdminSettings /></LayoutWrapper>} />
       <Route path="/AdminUserAccounts" element={<LayoutWrapper currentPageName="AdminUserAccounts"><AdminUserAccounts /></LayoutWrapper>} />
       <Route path="/AdminLegalDocuments" element={<LayoutWrapper currentPageName="AdminLegalDocuments"><AdminLegalDocuments /></LayoutWrapper>} />
       <Route path="/AdminLegalDocumentEdit" element={<LayoutWrapper currentPageName="AdminLegalDocumentEdit"><AdminLegalDocumentEdit /></LayoutWrapper>} />
@@ -119,6 +122,7 @@ function App() {
         <Router>
           <NavigationTracker />
           <ScrollToTop />
+          <NoindexMeta />
           <AuthenticatedApp />
         </Router>
         <Toaster />

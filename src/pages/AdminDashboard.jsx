@@ -149,6 +149,14 @@ export default function AdminDashboard() {
       urgent: false,
     },
     {
+      title: "Site Settings",
+      description: "Pre-launch mode: signed-out visitors see a Coming Soon page while builders and admins keep the full site. Checkout stays closed to everyone else.",
+      icon: Settings,
+      page: "AdminSettings",
+      badge: null,
+      urgent: false,
+    },
+    {
       title: "Marketplace Image Settings",
       description: "Configure the global Photoroom processing pipeline for standardized marketplace hero images - background color, shadow, padding, output size, and format.",
       icon: Settings,

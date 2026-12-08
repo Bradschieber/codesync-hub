@@ -71,12 +71,13 @@ export const PUBLIC_BUILDER_FIELDS = [
   "storefront_color_scheme",
 ];
 
-// A storefront is public only once it is approved and not hidden by an admin.
+// A storefront is public only once it is approved, switched live by an admin, and not hidden.
 export function isPublicBuilder(profile) {
   return !!(
     profile &&
     profile.is_seller === true &&
     profile.is_approved === true &&
+    profile.storefront_live === true &&
     profile.storefront_hidden !== true
   );
 }
@@ -93,6 +94,7 @@ export function toPublicBuilder(profile, { isOwner = false, isAdmin = false } = 
     profile.offers_custom_builds === true &&
     profile.is_seller === true &&
     profile.is_approved === true &&
+    profile.storefront_live === true &&
     profile.storefront_hidden !== true &&
     profile.stripe_payouts_enabled === true &&
     profile.stripe_onboarding_status === 'complete'

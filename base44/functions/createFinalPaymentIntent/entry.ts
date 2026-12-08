@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
 import { computePlatformFee } from '../../shared/payouts.js';
+import { prelaunchBlocks, prelaunchResponse } from '../../shared/prelaunch.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
@@ -13,6 +14,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    // Pre-launch: payments are closed to everyone except admins.
+    if (await prelaunchBlocks(base44, user)) return prelaunchResponse();
 
     const { orderId } = await req.json();
     if (!orderId) return Response.json({ error: 'orderId is required' }, { status: 400 });

@@ -331,6 +331,18 @@
       "type": "string",
       "description": "Optional internal admin note explaining why the storefront was hidden."
     },
+    "storefront_live": {
+      "type": "boolean",
+      "default": false,
+      "description": "Admin-only switch that publishes this storefront and its products on the public site. A storefront is public only when it is approved, live, and not hidden. Only admins may change it.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
     "media_urls": {
       "type": "array",
       "items": {

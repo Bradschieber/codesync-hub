@@ -36,7 +36,10 @@ export default function Account() {
     e.preventDefault();
     setSaving(true);
     if (profile) {
-      await base44.entities.UserProfile.update(profile.id, form);
+      // storefront_live is admin-only and never part of a builder's own save.
+      const payload = { ...form };
+      delete payload.storefront_live;
+      await base44.entities.UserProfile.update(profile.id, payload);
     } else {
       const created = await base44.entities.UserProfile.create({ ...form, user_id: user.id, email: user.email });
       setProfile(created);

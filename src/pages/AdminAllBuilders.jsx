@@ -198,6 +198,11 @@ export default function AdminAllBuilders() {
                     <span className="text-xs font-semibold px-2 py-0.5 inline-block" style={b.is_approved ? { backgroundColor: "#E8F5E9", color: "#27AE60" } : { backgroundColor: "#F9E5E8", color: "#9B1B30" }}>
                       {b.is_approved ? "Approved" : "Pending"}
                     </span>
+                    {b.storefront_live && (
+                      <span className="text-xs font-semibold px-2 py-0.5 inline-block" style={{ backgroundColor: "#E8F5E9", color: "#27AE60" }}>
+                        Live
+                      </span>
+                    )}
                     {b.storefront_hidden && (
                       <span className="text-xs font-semibold px-2 py-0.5 inline-block" style={{ backgroundColor: "#FEF3C7", color: "#92400E" }}>
                         Hidden
