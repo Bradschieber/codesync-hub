@@ -9,6 +9,12 @@ function formatCurrency(amount) {
   return `$${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// Items are stored as { product_name, quantity, price }; older orders used product_price.
+function itemUnitPrice(item) {
+  const value = item?.price ?? item?.product_price;
+  return value == null || value === "" ? null : Number(value);
+}
+
 function formatDate(dateStr) {
   if (!dateStr) return "N/A";
   return new Date(dateStr).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
@@ -154,10 +160,10 @@ function buildPdf({ order, buyer, builder, builderProfile, agreementNumber, gene
       doc.setTextColor(30, 30, 30);
       doc.text(`${idx + 1}. ${item.product_name || "Instrument"}`, margin + 2, y);
       y += 5;
-      row("Builder", item.builder_name, 4);
-      row("Unit Price", formatCurrency(item.product_price), 4);
+      row("Builder", item.builder_name || order.builder_name || "N/A", 4);
+      row("Unit Price", formatCurrency(itemUnitPrice(item)), 4);
       row("Quantity", item.quantity ?? 1, 4);
-      row("Subtotal", formatCurrency((item.product_price || 0) * (item.quantity || 1)), 4);
+      row("Subtotal", formatCurrency((itemUnitPrice(item) || 0) * (item.quantity || 1)), 4);
       y += 2;
     });
   }
@@ -475,7 +481,7 @@ Deno.serve(async (req) => {
     // Send confirmation email with PDF link
     if (!regenerate && order.buyer_email) {
       const builderDisplay = builderSnapshot.business_name || builderSnapshot.name || "your builder";
-      const itemList = listingSnapshot.map(i => `• ${i.product_name || "Instrument"} — ${formatCurrency(i.product_price)}`).join("\n");
+      const itemList = listingSnapshot.map(i => `• ${i.product_name || "Instrument"} — ${formatCurrency(itemUnitPrice(i))}`).join("\n");
       const emailBody = `
 Hello ${buyerSnapshot.name || buyerSnapshot.email},
 

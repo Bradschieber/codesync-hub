@@ -5,6 +5,7 @@ import { createPageUrl } from "@/utils";
 import { ShoppingBag, ChevronLeft, Package, ChevronDown, ChevronUp, Calendar, Save, AlertCircle, CheckCircle2 } from "lucide-react";
 import PurchaseAgreementButton from "../components/orders/PurchaseAgreementButton";
 import { format } from "date-fns";
+import { formatItemPrice, itemPrice } from "@/lib/orderItems";
 import FulfillmentStatusBadge from "../components/orders/FulfillmentStatusBadge";
 import OrderProgressTracker from "../components/orders/OrderProgressTracker";
 import BuildUpdateComposer from "../components/orders/BuildUpdateComposer";
@@ -82,8 +83,11 @@ export default function BuilderOrders() {
       ) : (
         <div className="space-y-4">
           {orders.map(order => {
-            const myItems = order.items?.filter(item => item.builder_name === builderName) || order.items || [];
-            const myTotal = myItems.reduce((sum, item) => sum + (item.product_price || 0) * (item.quantity || 1), 0);
+            const orderItems = order.items || [];
+            const myItems = order.builder_id === profile?.id
+              ? orderItems
+              : orderItems.filter(item => item.builder_name === builderName);
+            const myTotal = myItems.reduce((sum, item) => sum + (itemPrice(item) || 0) * (item.quantity || 1), 0);
             const isExpanded = expanded[order.id];
 
             return (
@@ -123,7 +127,7 @@ export default function BuilderOrders() {
                         <div key={i} className="flex items-center gap-3 text-sm">
                           {item.product_image && <img src={item.product_image} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />}
                           <span className="text-stone-700 flex-1">{item.product_name}</span>
-                          <span className="text-stone-400">${item.product_price?.toLocaleString()}</span>
+                          <span className="text-stone-400">{formatItemPrice(item)}</span>
                         </div>
                       ))}
                     </div>

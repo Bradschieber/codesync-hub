@@ -8,6 +8,7 @@ import {
   CheckCircle, AlertCircle, Clock, MapPin, ExternalLink
 } from "lucide-react";
 import { format } from "date-fns";
+import { formatItemPrice, itemBuilderName, orderBuilderName } from "@/lib/orderItems";
 import OrderProgressTracker from "../components/orders/OrderProgressTracker";
 import FulfillmentStatusBadge from "../components/orders/FulfillmentStatusBadge";
 import BuildUpdatesFeed from "../components/orders/BuildUpdatesFeed";
@@ -230,7 +231,7 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
                 {instruments.length > 1 && <span className="text-stone-400 font-normal ml-1">+{instruments.length - 1} more</span>}
               </p>
               <p className="text-xs text-stone-500 mt-0.5">
-                by <span className="font-medium">{order.builder_name}</span>
+                by <span className="font-medium">{orderBuilderName(currentOrder)}</span>
               </p>
               <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                 <span className="inline-block text-xs px-2 py-0.5 rounded-full font-medium"
@@ -378,9 +379,9 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
                   {item.product_image && <img src={item.product_image} className="w-10 h-10 rounded-lg object-cover border border-stone-100 flex-shrink-0" />}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-stone-800 truncate">{item.product_name}</p>
-                    <p className="text-xs text-stone-400">by {item.builder_name}</p>
+                    <p className="text-xs text-stone-400">by {itemBuilderName(item, currentOrder)}</p>
                   </div>
-                  <p className="text-sm font-semibold text-stone-600">${item.product_price?.toLocaleString()}</p>
+                  <p className="text-sm font-semibold text-stone-600">{formatItemPrice(item)}</p>
                 </div>
               ))}
             </div>
