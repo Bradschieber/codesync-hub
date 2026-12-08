@@ -5,6 +5,7 @@ import {
   Hammer, LayoutDashboard, Package, MessageSquare, Users, RotateCcw,
   ShoppingBag, User, Save, Bell, Mail, MessageCircle, ChevronRight, ArrowRight, BookOpen
 } from "lucide-react";
+import ChangePasswordCard from "./ChangePasswordCard";
 
 const NAVY = "#1B2B4B";
 const inputCls = "w-full border px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-300";
@@ -28,6 +29,7 @@ export default function BuilderAccountView({ user, profile, form, setForm, savin
     { id: "personal", label: "Personal Details" },
     { id: "addresses", label: "Addresses" },
     { id: "notifications", label: "Notifications" },
+    { id: "password", label: "Password" },
   ];
 
   return (
@@ -208,6 +210,10 @@ export default function BuilderAccountView({ user, profile, form, setForm, savin
 
               {activeSection === "notifications" && (
                 <NotificationsSection form={form} setForm={setForm} saving={saving} saved={saved} />
+              )}
+
+              {activeSection === "password" && (
+                <ChangePasswordCard user={user} />
               )}
             </form>
           </div>

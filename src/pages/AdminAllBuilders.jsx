@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Search, ShieldCheck, MapPin, CheckCircle, XCircle, ArrowLeft, Trash2, AlertCircle, Eye, EyeOff, Mail } from "lucide-react";
+import { Search, ShieldCheck, MapPin, CheckCircle, XCircle, ArrowLeft, Trash2, AlertCircle, Eye, EyeOff, Mail, KeyRound, Power } from "lucide-react";
 import BuilderDetailDrawer from "@/components/admin/BuilderDetailDrawer";
 import MessageBuilderModal from "@/components/admin/MessageBuilderModal";
 
@@ -41,6 +41,7 @@ export default function AdminAllBuilders() {
   const [messageBuilder, setMessageBuilder] = useState(null);
   const [confirmHide, setConfirmHide] = useState(null);
   const [hideReason, setHideReason] = useState("");
+  const [resetSentTo, setResetSentTo] = useState(null);
 
   useEffect(() => { loadData(); }, []);
 
@@ -75,8 +76,44 @@ export default function AdminAllBuilders() {
 
   async function toggleApproval(builder) {
     setUpdating(builder.id);
-    await base44.entities.UserProfile.update(builder.id, { is_approved: !builder.is_approved });
-    setBuilders(prev => prev.map(b => b.id === builder.id ? { ...b, is_approved: !b.is_approved } : b));
+    const nextApproved = !builder.is_approved;
+    await base44.entities.UserProfile.update(builder.id, { is_approved: nextApproved });
+    let nextLive = builder.storefront_live;
+    // Withdrawing approval also takes the storefront (and its products) offline.
+    if (!nextApproved && builder.storefront_live) {
+      await base44.functions.invoke("adminSetStorefrontLive", { profile_id: builder.id, storefront_live: false });
+      nextLive = false;
+    }
+    setBuilders(prev => prev.map(b => b.id === builder.id ? { ...b, is_approved: nextApproved, storefront_live: nextLive } : b));
+    setUpdating(null);
+  }
+
+  async function toggleLive(builder) {
+    setUpdating(builder.id);
+    const next = !builder.storefront_live;
+    try {
+      const result = await base44.functions.invoke("adminSetStorefrontLive", { profile_id: builder.id, storefront_live: next });
+      if (result?.data?.error) {
+        alert(result.data.error);
+      } else {
+        setBuilders(prev => prev.map(b => b.id === builder.id ? { ...b, storefront_live: next } : b));
+      }
+    } catch (e) {
+      alert("Failed to update storefront: " + (e?.response?.data?.error || e.message));
+    }
+    setUpdating(null);
+  }
+
+  async function sendPasswordReset(builder) {
+    setUpdating(builder.id);
+    try {
+      // Sends the platform reset email only. Admins never see or set a password.
+      await base44.auth.resetPasswordRequest(builder.email);
+      setResetSentTo(builder.id);
+      setTimeout(() => setResetSentTo(null), 5000);
+    } catch {
+      alert("Failed to send the reset email. Please try again.");
+    }
     setUpdating(null);
   }
 
@@ -198,11 +235,20 @@ export default function AdminAllBuilders() {
                     <span className="text-xs font-semibold px-2 py-0.5 inline-block" style={b.is_approved ? { backgroundColor: "#E8F5E9", color: "#27AE60" } : { backgroundColor: "#F9E5E8", color: "#9B1B30" }}>
                       {b.is_approved ? "Approved" : "Pending"}
                     </span>
-                    {b.storefront_live && (
-                      <span className="text-xs font-semibold px-2 py-0.5 inline-block" style={{ backgroundColor: "#E8F5E9", color: "#27AE60" }}>
-                        Live
-                      </span>
-                    )}
+                    <button
+                      onClick={() => toggleLive(b)}
+                      disabled={updating === b.id}
+                      title={b.storefront_live ? "Switch this storefront offline" : "Switch this storefront live"}
+                      className="text-xs font-semibold px-2 py-0.5 inline-flex items-center justify-center gap-1 border transition-colors"
+                      style={{
+                        backgroundColor: b.storefront_live ? "#E8F5E9" : "#F5F5F5",
+                        color: b.storefront_live ? "#27AE60" : "#7A7A7A",
+                        borderColor: b.storefront_live ? "#A5D6A7" : "#E0E0E0",
+                        opacity: updating === b.id ? 0.5 : 1,
+                      }}
+                    >
+                      <Power className="w-3 h-3" /> {b.storefront_live ? "Live" : "Offline"}
+                    </button>
                     {b.storefront_hidden && (
                       <span className="text-xs font-semibold px-2 py-0.5 inline-block" style={{ backgroundColor: "#FEF3C7", color: "#92400E" }}>
                         Hidden
@@ -250,6 +296,14 @@ export default function AdminAllBuilders() {
                     }}
                   >
                     {b.storefront_hidden ? <><Eye className="w-3 h-3" /> Unhide</> : <><EyeOff className="w-3 h-3" /> Hide</>}
+                  </button>
+                  <button
+                    onClick={() => sendPasswordReset(b)}
+                    disabled={updating === b.id}
+                    className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-semibold border transition-colors hover:bg-gray-50 whitespace-nowrap"
+                    style={{ borderColor: "#DEDBD6", color: NAVY, opacity: updating === b.id ? 0.5 : 1 }}
+                  >
+                    <KeyRound className="w-3 h-3" /> {resetSentTo === b.id ? "Reset email sent" : "Send password reset"}
                   </button>
                   <button
                     onClick={() => setConfirmDelete(b)}
