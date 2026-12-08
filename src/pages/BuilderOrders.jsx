@@ -193,8 +193,27 @@ export default function BuilderOrders() {
                       saving={updating[order.id]}
                     />
 
-                    {/* Builder Notes */}
-                    <BuilderNotesEditor order={order} onSave={(notes) => saveOrderDates(order, { builder_notes: notes })} saving={updating[order.id]} />
+                    {/* Notes */}
+                    <div className="space-y-4">
+                      <BuilderNotesEditor
+                        order={order}
+                        field="builder_notes"
+                        label="Note to Buyer"
+                        hint="Shown to the buyer on their order page."
+                        placeholder="A message the buyer will see with this order..."
+                        onSave={(notes) => saveOrderDates(order, { builder_notes: notes })}
+                        saving={updating[order.id]}
+                      />
+                      <BuilderNotesEditor
+                        order={order}
+                        field="builder_internal_notes"
+                        label="Internal Notes"
+                        hint="Private. Never shown to the buyer, in emails, or in the purchase agreement."
+                        placeholder="Notes visible only to you..."
+                        onSave={(notes) => saveOrderDates(order, { builder_internal_notes: notes })}
+                        saving={updating[order.id]}
+                      />
+                    </div>
 
 
 
@@ -285,8 +304,8 @@ function CustomBuildDates({ order, onSave, saving }) {
   );
 }
 
-function BuilderNotesEditor({ order, onSave, saving }) {
-  const [notes, setNotes] = useState(order.builder_notes || "");
+function BuilderNotesEditor({ order, field, label, hint, placeholder, onSave, saving }) {
+  const [notes, setNotes] = useState(order[field] || "");
   const [saved, setSaved] = useState(false);
 
   async function handleSave() {
@@ -297,9 +316,10 @@ function BuilderNotesEditor({ order, onSave, saving }) {
 
   return (
     <div>
-      <label className="text-xs font-semibold uppercase tracking-wider text-stone-400 block mb-2">Internal Notes</label>
+      <label className="text-xs font-semibold uppercase tracking-wider text-stone-400 block mb-1">{label}</label>
+      {hint && <p className="text-xs text-stone-400 mb-2">{hint}</p>}
       <div className="flex gap-3 items-end">
-        <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Notes visible only to you..."
+        <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder={placeholder}
           className="flex-1 border border-stone-200 rounded-lg px-3 py-2 text-sm text-stone-700 focus:outline-none focus:border-indigo-400 resize-none" />
         <button
           disabled={saving}

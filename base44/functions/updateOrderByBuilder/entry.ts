@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     // fulfillment_status is deliberately excluded: lifecycle status changes only
     // happen through the explicit actions above (e.g. mark_build_in_progress).
     const ALLOWED_FIELDS = [
-      'tracking_number', 'tracking_carrier', 'builder_notes',
+      'tracking_number', 'tracking_carrier', 'builder_notes', 'builder_internal_notes',
       'build_start_date', 'estimated_build_completion_date'
     ];
     const safeUpdates = Object.fromEntries(
