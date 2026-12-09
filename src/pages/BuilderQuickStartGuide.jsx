@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { ChevronLeft, Mail, MessageCircle, Instagram, Facebook } from "lucide-react";
+import { ChevronLeft, Mail, Instagram, Facebook } from "lucide-react";
+import { useAuth } from "@/lib/AuthContext";
 
 const NAVY = "#1B2B4B";
 
@@ -66,18 +67,23 @@ function GuideLink({ to, children }) {
 }
 
 export default function BuilderQuickStartGuide() {
+  const { user } = useAuth();
+  const canSeeResources = Boolean(user);
+
   return (
     <div className="min-h-screen" style={{ backgroundColor: "#FAF9F7" }}>
       {/* Header */}
       <div style={{ background: "linear-gradient(180deg, #EEF1F7 0%, #FAF9F7 100%)" }} className="pt-14 pb-10">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
-          <Link
-            to={createPageUrl("BuilderResources")}
-            className="inline-flex items-center gap-1 text-sm mb-6 transition-opacity opacity-60 hover:opacity-100"
-            style={{ color: NAVY }}
-          >
-            <ChevronLeft className="w-4 h-4" /> Builder Resources
-          </Link>
+          {canSeeResources && (
+            <Link
+              to={createPageUrl("BuilderResources")}
+              className="inline-flex items-center gap-1 text-sm mb-6 transition-opacity opacity-60 hover:opacity-100"
+              style={{ color: NAVY }}
+            >
+              <ChevronLeft className="w-4 h-4" /> Builder Resources
+            </Link>
+          )}
           <p className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: "#8A9BB0" }}>
             Quick Start Guide
           </p>
@@ -237,6 +243,12 @@ export default function BuilderQuickStartGuide() {
               your ship-from address.
             </li>
             <li>
+              <Lead>Your story.</Lead> At least two sentences about you, your work, and what makes it yours, from Part 1.
+            </li>
+            <li>
+              <Lead>At least one photo.</Lead> A builder card or banner photo, from Part 1.
+            </li>
+            <li>
               <Lead>References.</Lead> People who can vouch for your work. Verified references earn you a "Verified
               Builder" badge.
             </li>
@@ -339,19 +351,6 @@ export default function BuilderQuickStartGuide() {
                 <p className="text-sm font-medium">info@stringedcollective.com</p>
               </div>
             </a>
-            <a
-              href="https://wa.me/16302044451"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2.5 px-4 py-3 rounded-lg border transition-colors hover:bg-gray-50"
-              style={{ borderColor: "#E8E5E0", color: NAVY }}
-            >
-              <MessageCircle className="w-4 h-4" />
-              <div>
-                <p className="text-xs uppercase tracking-wide font-semibold" style={{ color: "#8A9BB0" }}>WhatsApp</p>
-                <p className="text-sm font-medium">+1 630 204 4451</p>
-              </div>
-            </a>
             <div
               className="flex items-center gap-2.5 px-4 py-3 rounded-lg border"
               style={{ borderColor: "#E8E5E0", color: NAVY }}
@@ -374,6 +373,9 @@ export default function BuilderQuickStartGuide() {
             </div>
           </div>
           <P>
+            Prefer to text or call? Ask us by email and we'll share a number.
+          </P>
+          <P>
             We'd rather answer five small questions than have you stuck on something that should've been simple. Welcome
             aboard.
           </P>
@@ -381,13 +383,15 @@ export default function BuilderQuickStartGuide() {
 
         {/* Footer nav */}
         <div className="mt-14 pt-8 border-t" style={{ borderColor: "#E8E5E0" }}>
-          <Link
-            to={createPageUrl("BuilderResources")}
-            className="inline-flex items-center gap-1 text-sm font-medium transition-opacity opacity-70 hover:opacity-100"
-            style={{ color: NAVY }}
-          >
-            <ChevronLeft className="w-4 h-4" /> Back to Builder Resources
-          </Link>
+          {canSeeResources && (
+            <Link
+              to={createPageUrl("BuilderResources")}
+              className="inline-flex items-center gap-1 text-sm font-medium transition-opacity opacity-70 hover:opacity-100"
+              style={{ color: NAVY }}
+            >
+              <ChevronLeft className="w-4 h-4" /> Back to Builder Resources
+            </Link>
+          )}
         </div>
       </div>
     </div>
