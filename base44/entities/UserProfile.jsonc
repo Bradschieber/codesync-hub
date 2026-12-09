@@ -456,6 +456,11 @@
       "type": "boolean",
       "default": false
     },
+    "details_submitted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether Stripe has received this builder's onboarding details. Written by the Connect webhook and the on-demand Stripe sync; never set by the builder."
+    },
     "is_first_sale_completed": {
       "type": "boolean",
       "default": false

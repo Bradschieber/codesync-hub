@@ -1,7 +1,8 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import Stripe from 'npm:stripe@14.21.0';
+import { profileFieldsFromAccount } from '../../shared/stripeStatus.js';
 
-Deno.serve(async (req) => {
+export default async function (req) {
   const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'), { apiVersion: '2023-10-16' });
   const webhookSecret = Deno.env.get('STRIPE_CONNECT_WEBHOOK_SECRET');
 
@@ -33,21 +34,9 @@ Deno.serve(async (req) => {
   }
 
   const profile = profiles[0];
-  const chargesEnabled = account.charges_enabled || false;
-  const payoutsEnabled = account.payouts_enabled || false;
+  const fields = profileFieldsFromAccount(account);
 
-  let onboardingStatus = 'in_progress';
-  if (chargesEnabled && payoutsEnabled) {
-    onboardingStatus = 'complete';
-  } else if (account.requirements?.pending_verification?.length > 0) {
-    onboardingStatus = 'pending_verification';
-  }
-
-  await base44.asServiceRole.entities.UserProfile.update(profile.id, {
-    stripe_payouts_enabled: payoutsEnabled,
-    stripe_charges_enabled: chargesEnabled,
-    stripe_onboarding_status: onboardingStatus,
-  });
+  await base44.asServiceRole.entities.UserProfile.update(profile.id, fields);
 
   // Audit log
   await base44.asServiceRole.entities.AuditLog.create({
@@ -57,11 +46,12 @@ Deno.serve(async (req) => {
     actor_role: 'system',
     stripe_event_id: event.id,
     details_json: {
-      charges_enabled: chargesEnabled,
-      payouts_enabled: payoutsEnabled,
-      onboarding_status: onboardingStatus,
+      charges_enabled: fields.stripe_charges_enabled,
+      payouts_enabled: fields.stripe_payouts_enabled,
+      details_submitted: fields.details_submitted,
+      onboarding_status: fields.stripe_onboarding_status,
     },
   });
 
   return Response.json({ received: true });
-});
+}

@@ -5,6 +5,8 @@ import { base44 } from "@/api/base44Client";
 import { Package, Hammer, MessageSquare, User, Star, ShoppingBag, Plus, ArrowRight, RotateCcw, Users, ShieldCheck, Camera, X, Eye, Rocket, Check, BookOpen } from "lucide-react";
 import StripePayoutStatus from "../components/dashboard/StripePayoutStatus";
 import SetupChecklist from "../components/dashboard/SetupChecklist";
+import BuilderApprovalStatus from "../components/dashboard/BuilderApprovalStatus";
+import { syncStripeStatus } from "@/lib/stripeSync";
 import { checklistVisible } from "@/lib/checklist";
 import { hasSpecOptions } from "@/lib/customBuildSpecs";
 
@@ -27,6 +29,8 @@ export default function Dashboard() {
   useEffect(() => { loadDashboard(); }, []);
 
   async function loadDashboard() {
+    const params = new URLSearchParams(window.location.search);
+    const returningFromStripe = params.get("stripe_return") === "1" || params.get("stripe_refresh") === "1";
     try {
       const u = await base44.auth.me();
       setUser(u);
@@ -34,6 +38,21 @@ export default function Dashboard() {
       if (profiles.length > 0) {
         const p = profiles[0];
         setProfile(p);
+        // Coming back from Stripe, or not connected yet: read the real account state
+        // instead of waiting on the webhook.
+        const notConnected = !(p.stripe_charges_enabled === true && p.stripe_payouts_enabled === true);
+        if (returningFromStripe || (p.stripe_account_id && notConnected)) {
+          const synced = await syncStripeStatus();
+          if (synced?.fields && Object.keys(synced.fields).length > 0) {
+            setProfile(prev => ({ ...prev, ...synced.fields }));
+          }
+        }
+        if (returningFromStripe) {
+          params.delete("stripe_return");
+          params.delete("stripe_refresh");
+          const qs = params.toString();
+          window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
+        }
         const builderName = p.business_name || p.display_name;
         const [prods, customLists, reqs, msgs, revs, allOrders, refs] = await Promise.all([
           base44.entities.Product.filter({ builder_id: p.id }, "-created_date", 20),
@@ -145,6 +164,9 @@ export default function Dashboard() {
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Approval state */}
+        <BuilderApprovalStatus profile={profile} />
+
         {/* Go-live checklist - shown until the storefront is approved and payments are connected */}
         {checklistVisible(profile) && (
           <SetupChecklist

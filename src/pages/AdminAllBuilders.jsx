@@ -77,7 +77,12 @@ export default function AdminAllBuilders() {
   async function toggleApproval(builder) {
     setUpdating(builder.id);
     const nextApproved = !builder.is_approved;
-    await base44.entities.UserProfile.update(builder.id, { is_approved: nextApproved });
+    if (nextApproved) {
+      // Approving goes through the server function so the builder is emailed.
+      await base44.functions.invoke("approveBuilder", { builder_profile_id: builder.id });
+    } else {
+      await base44.entities.UserProfile.update(builder.id, { is_approved: false });
+    }
     let nextLive = builder.storefront_live;
     // Withdrawing approval also takes the storefront (and its products) offline.
     if (!nextApproved && builder.storefront_live) {

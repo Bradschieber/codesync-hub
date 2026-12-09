@@ -5,7 +5,7 @@ import { Check, ArrowRight, Clock, CreditCard, AlertCircle } from "lucide-react"
 import LegalAcceptanceBlock from "@/components/legal/LegalAcceptanceBlock";
 import LegalLink from "@/components/legal/LegalLink";
 import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "@/lib/legalConfig";
-import { buildChecklist, paymentsConnected, paymentsItemVisible, REVIEW_TIMEFRAME } from "@/lib/checklist";
+import { buildChecklist, paymentsConnected, paymentsStatus, paymentsItemVisible, REVIEW_TIMEFRAME } from "@/lib/checklist";
 import { track } from "@/lib/analytics";
 
 const NAVY = "#1B2B4B";
@@ -14,6 +14,21 @@ function StatusPill({ done }) {
   return (
     <span className="text-xs font-semibold flex-shrink-0" style={{ color: done ? "#4A9A6A" : "#B0AAA2" }}>
       {done ? "Done" : "Not started"}
+    </span>
+  );
+}
+
+const PAYMENT_PILLS = {
+  connected: { label: "Connected", color: "#4A9A6A" },
+  in_progress: { label: "In progress", color: "#9B1B30" },
+  not_started: { label: "Not started", color: "#B0AAA2" },
+};
+
+function PaymentsPill({ status }) {
+  const pill = PAYMENT_PILLS[status] || PAYMENT_PILLS.not_started;
+  return (
+    <span className="text-xs font-semibold flex-shrink-0" style={{ color: pill.color }}>
+      {pill.label}
     </span>
   );
 }
@@ -98,6 +113,7 @@ export default function SetupChecklist({ profile, referenceCount = 0, productCou
   });
   const submitted = !!profile?.onboarding_submitted_at;
   const paymentsDone = paymentsConnected(profile);
+  const paymentStatus = paymentsStatus(profile);
   const showPayments = paymentsItemVisible(profile);
   const canSubmit = readyToSubmit && legalChecked.terms_of_use && legalChecked.builder_terms && !submitting;
 
@@ -158,7 +174,7 @@ export default function SetupChecklist({ profile, referenceCount = 0, productCou
       </div>
       {optional.map((item) => <ItemRow key={item.key} item={item} />)}
 
-      {submitted ? (
+      {profile?.is_approved ? null : submitted ? (
         <div className="px-6 py-5" style={{ borderTop: "1px solid #F2EFEA", backgroundColor: "#F4FBF6" }}>
           <div className="flex items-start gap-3">
             <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: "#4A9A6A" }}>
@@ -229,7 +245,7 @@ export default function SetupChecklist({ profile, referenceCount = 0, productCou
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <StatusPill done={paymentsDone} />
+              <PaymentsPill status={paymentStatus} />
               <ArrowRight className="w-4 h-4" style={{ color: "#C0BBB3" }} />
             </div>
           </Link>

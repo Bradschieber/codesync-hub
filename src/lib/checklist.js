@@ -12,8 +12,20 @@ export const REVIEW_TIMEFRAME = "1-2 business days";
 
 const filled = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
+/**
+ * Payments state, read from the same Stripe fields everywhere in the app:
+ * not_started (no Connect account yet), in_progress (account exists but Stripe
+ * has not enabled both charges and payouts), connected (both enabled).
+ */
+export function paymentsStatus(profile) {
+  if (!profile?.stripe_account_id) return "not_started";
+  const connected =
+    profile?.stripe_charges_enabled === true && profile?.stripe_payouts_enabled === true;
+  return connected ? "connected" : "in_progress";
+}
+
 export function paymentsConnected(profile) {
-  return profile?.stripe_onboarding_status === "complete";
+  return paymentsStatus(profile) === "connected";
 }
 
 export function policiesDone(profile) {
