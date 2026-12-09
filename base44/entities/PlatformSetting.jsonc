@@ -11,6 +11,10 @@
       "type": "boolean",
       "default": true,
       "description": "While on, signed-out visitors see the Coming Soon page, checkout and custom build requests are admin-only on the server, and every page except BuilderLanding, FounderLetter and the legal pages is noindex."
+    },
+    "stripe_publishable_key": {
+      "type": "string",
+      "description": "Stripe publishable key used by every payment form (stock checkout, custom build deposit, final balance). Public by design; admin-managed in Site Settings. Must be the same mode as the Stripe secret key."
     }
   },
   "required": [

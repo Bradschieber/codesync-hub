@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { CreditCard, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { track } from "@/lib/analytics";
+import { useStripePromise } from "@/lib/stripe";
+import StripeSetupNotice from "./StripeSetupNotice";
 
 const NAVY = "#1B2B4B";
-
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "pk_test_placeholder");
 
 function DepositForm({ order, user, onSuccess }) {
   const stripe = useStripe();
@@ -83,6 +82,7 @@ function DepositForm({ order, user, onSuccess }) {
 }
 
 export default function DepositPaymentForm({ order, user, onDepositPaid }) {
+  const { stripePromise, ready, missing } = useStripePromise();
   const [paid, setPaid] = useState(false);
 
   const alreadyPaid = ["deposit_paid", "deposit_paid_pending_admin_release", "build_authorized",
@@ -121,9 +121,15 @@ export default function DepositPaymentForm({ order, user, onDepositPaid }) {
         </p>
       </div>
       <div className="p-5">
-        <Elements stripe={stripePromise}>
-          <DepositForm order={order} user={user} onSuccess={() => { setPaid(true); onDepositPaid?.(); }} />
-        </Elements>
+        {missing ? (
+          <StripeSetupNotice />
+        ) : !ready ? (
+          <p className="text-sm text-stone-400">Loading secure card form...</p>
+        ) : (
+          <Elements stripe={stripePromise}>
+            <DepositForm order={order} user={user} onSuccess={() => { setPaid(true); onDepositPaid?.(); }} />
+          </Elements>
+        )}
       </div>
     </div>
   );

@@ -1,16 +1,15 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { calendarDate } from "@/lib/dates";
-import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { CreditCard, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 import { track } from "@/lib/analytics";
+import { useStripePromise } from "@/lib/stripe";
+import StripeSetupNotice from "./StripeSetupNotice";
 
 const NAVY = "#1B2B4B";
 const AMBER = "#9B1B30";
-
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "pk_test_placeholder");
 
 function FinalForm({ order, user, onSuccess }) {
   const stripe = useStripe();
@@ -83,6 +82,7 @@ function FinalForm({ order, user, onSuccess }) {
 
 export default function FinalPaymentForm({ order, user, onFinalPaid }) {
   const [paid, setPaid] = useState(false);
+  const { stripePromise, ready, missing } = useStripePromise();
 
   if (order.final_payment_paid || paid) {
     return (
@@ -121,9 +121,15 @@ export default function FinalPaymentForm({ order, user, onFinalPaid }) {
           <span>Final balance remaining</span>
           <span>${order.final_balance_amount?.toLocaleString()}</span>
         </div>
-        <Elements stripe={stripePromise}>
-          <FinalForm order={order} user={user} onSuccess={() => { setPaid(true); onFinalPaid?.(); }} />
-        </Elements>
+        {missing ? (
+          <StripeSetupNotice />
+        ) : !ready ? (
+          <p className="text-sm text-stone-400">Loading secure card form...</p>
+        ) : (
+          <Elements stripe={stripePromise}>
+            <FinalForm order={order} user={user} onSuccess={() => { setPaid(true); onFinalPaid?.(); }} />
+          </Elements>
+        )}
       </div>
     </div>
   );

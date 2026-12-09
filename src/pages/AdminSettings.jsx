@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { ArrowLeft, ShieldCheck, Loader2 } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Loader2, CreditCard } from "lucide-react";
+import { clearStripe } from "@/lib/stripe";
 import { loadSiteSettings, clearSiteSettingsCache } from "@/lib/siteSettings";
 
 const NAVY = "#1B2B4B";
@@ -12,6 +13,9 @@ export default function AdminSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [prelaunch, setPrelaunch] = useState(true);
+  const [publishableKey, setPublishableKey] = useState("");
+  const [keySaving, setKeySaving] = useState(false);
+  const [keyMessage, setKeyMessage] = useState("");
   const [error, setError] = useState(null);
 
   useEffect(() => { init(); }, []);
@@ -23,6 +27,8 @@ export default function AdminSettings() {
       if (u?.role === "admin") {
         const settings = await loadSiteSettings();
         setPrelaunch(settings.prelaunch_mode);
+        const { items } = await base44.entities.PlatformSetting.filter({ config_key: "default" }, { limit: 1 });
+        setPublishableKey(items[0]?.stripe_publishable_key || "");
       }
     } catch {
       setUser(null);
@@ -41,6 +47,20 @@ export default function AdminSettings() {
       setError(e?.response?.data?.error || e?.message || "Could not save the setting.");
     }
     setSaving(false);
+  }
+
+  async function savePublishableKey() {
+    setKeySaving(true);
+    setKeyMessage("");
+    try {
+      const res = await base44.functions.invoke("adminSetStripePublishableKey", { publishable_key: publishableKey });
+      setPublishableKey(res.data?.stripe_publishable_key || publishableKey);
+      clearStripe();
+      setKeyMessage("Saved. Every payment form now uses this key.");
+    } catch (e) {
+      setKeyMessage(e?.response?.data?.error || e?.message || "Could not save the key.");
+    }
+    setKeySaving(false);
   }
 
   if (loading) {
@@ -116,6 +136,44 @@ export default function AdminSettings() {
           {error && (
             <div className="px-6 py-3 text-sm text-red-600 bg-red-50 border-t" style={{ borderColor: "#FEE2E2" }}>{error}</div>
           )}
+        </div>
+
+        <div className="mt-6 border" style={{ borderColor: "#E5E8EC" }}>
+          <div className="px-6 py-5">
+            <div className="flex items-center gap-2 mb-2">
+              <CreditCard className="w-4 h-4" style={{ color: NAVY }} strokeWidth={1.5} />
+              <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: NAVY }}>Stripe publishable key</h2>
+            </div>
+            <p className="text-sm leading-relaxed" style={{ color: "#5A5A5A" }}>
+              Every payment form reads its key from here: stock checkout, the custom-build deposit
+              and the final balance. Use the publishable key from your Stripe dashboard that matches
+              the mode of your Stripe secret key. Publishable keys are public, so this value is safe
+              to store and is never hard-coded in the app. Until a key is saved, payment forms show
+              a "card payments are being set up" notice instead of a card field.
+            </p>
+            <div className="mt-4 flex flex-col sm:flex-row gap-2">
+              <input
+                value={publishableKey}
+                onChange={(e) => { setPublishableKey(e.target.value); setKeyMessage(""); }}
+                placeholder="pk_test_..."
+                spellCheck={false}
+                className="flex-1 px-3 py-2 text-sm border focus:outline-none focus:ring-2"
+                style={{ borderColor: "#E5E8EC", color: "#1A1A1A" }}
+              />
+              <button
+                type="button"
+                onClick={savePublishableKey}
+                disabled={keySaving || !publishableKey.trim()}
+                className="px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                style={{ backgroundColor: NAVY }}
+              >
+                {keySaving ? "Saving..." : "Save key"}
+              </button>
+            </div>
+            {keyMessage && (
+              <p className="text-xs mt-3" style={{ color: "#5A5A5A" }}>{keyMessage}</p>
+            )}
+          </div>
         </div>
 
         <div className="mt-6 px-6 py-5 border" style={{ borderColor: "#E5E8EC", backgroundColor: "#F4F7FB" }}>

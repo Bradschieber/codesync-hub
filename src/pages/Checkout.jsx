@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import { useStripePromise } from "@/lib/stripe";
+import StripeSetupNotice from "@/components/orders/StripeSetupNotice";
 import { ShoppingCart, Lock, AlertCircle, CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
 import ShippingSelector from "@/components/checkout/ShippingSelector";
 import { formatCurrency } from "@/lib/utils";
@@ -20,8 +21,6 @@ const TERMS_CHECKBOXES = [
   { id: "privacy", label: <>I agree to the <LegalLink href={LEGAL_URLS.privacy_policy}>Privacy Policy</LegalLink>.</> },
   { id: "buyerTerms", label: <>I agree to the <LegalLink href={LEGAL_URLS.buyer_terms}>Buyer Terms</LegalLink>.</> },
 ];
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "pk_test_placeholder");
-
 function CheckoutForm({ order, user, shippingRate, onSuccess }) {
   const stripe = useStripe();
   const elements = useElements();
@@ -114,6 +113,7 @@ function CheckoutForm({ order, user, shippingRate, onSuccess }) {
 
 export default function Checkout() {
   const navigate = useNavigate();
+  const { stripePromise, ready, missing } = useStripePromise();
   const [user, setUser] = useState(null);
   const [cartItems, setCartItems] = useState([]);
   const [products, setProducts] = useState({});
@@ -476,14 +476,20 @@ export default function Checkout() {
                   {creating ? "Preparing order..." : calcingTax ? "Calculating tax..." : "Continue to Payment"}
                 </button>
               ) : (
-                <Elements stripe={stripePromise}>
-                  <CheckoutForm
-                    order={order}
-                    user={user}
-                    shippingRate={shippingRate}
-                    onSuccess={handlePaymentSuccess}
-                  />
-                </Elements>
+                missing ? (
+                  <StripeSetupNotice />
+                ) : !ready ? (
+                  <p className="text-sm text-stone-400">Loading secure card form...</p>
+                ) : (
+                  <Elements stripe={stripePromise}>
+                    <CheckoutForm
+                      order={order}
+                      user={user}
+                      shippingRate={shippingRate}
+                      onSuccess={handlePaymentSuccess}
+                    />
+                  </Elements>
+                )
               )}
             </div>
           </div>
