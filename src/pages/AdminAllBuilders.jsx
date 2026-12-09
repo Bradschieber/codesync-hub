@@ -305,10 +305,11 @@ export default function AdminAllBuilders() {
                   <button
                     onClick={() => sendPasswordReset(b)}
                     disabled={updating === b.id}
-                    className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-semibold border transition-colors hover:bg-gray-50 whitespace-nowrap"
+                    className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-semibold border transition-colors hover:bg-gray-50 min-w-0"
                     style={{ borderColor: "#DEDBD6", color: NAVY, opacity: updating === b.id ? 0.5 : 1 }}
                   >
-                    <KeyRound className="w-3 h-3" /> {resetSentTo === b.id ? "Reset email sent" : "Send password reset"}
+                    <KeyRound className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{resetSentTo === b.id ? "Email sent" : "Reset password"}</span>
                   </button>
                   <button
                     onClick={() => setConfirmDelete(b)}
