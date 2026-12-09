@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Clock, Zap, ExternalLink, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, ExternalLink, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useState } from "react";
 
@@ -84,25 +84,11 @@ export default function StripePayoutStatus({ profile, onStatusUpdated }) {
               <p className="text-sm font-bold" style={{ color: "#1A1A1A" }}>
                 {config.label}
               </p>
-              {profile?.stripe_account_id && (
-                <span className="text-xs font-mono px-2 py-0.5 rounded" style={{ backgroundColor: "#E5E7EB", color: "#6B7280" }}>
-                  {profile.stripe_account_id}
-                </span>
-              )}
             </div>
             <p className="text-xs leading-relaxed" style={{ color: "#5A5A5A" }}>
               {config.description}
             </p>
 
-            {/* First sale protection notice */}
-            {isFirstSale && (
-              <div className="mt-2 flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5" style={{ color: "#9B1B30" }} />
-                <p className="text-xs font-semibold" style={{ color: "#9B1B30" }}>
-                  First Sale Protection applies - your first payout will be held until delivery is confirmed.
-                </p>
-              </div>
-            )}
 
             {/* Payout flags */}
             {isComplete && (
@@ -115,11 +101,18 @@ export default function StripePayoutStatus({ profile, onStatusUpdated }) {
                   style={{ backgroundColor: profile?.stripe_payouts_enabled ? "#DCFCE7" : "#FEE2E2", color: profile?.stripe_payouts_enabled ? "#15803D" : "#DC2626" }}>
                   Payouts {profile?.stripe_payouts_enabled ? "Enabled" : "Disabled"}
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-                  style={{ backgroundColor: profile?.is_first_sale_completed ? "#DCFCE7" : "#F9E5E8", color: profile?.is_first_sale_completed ? "#15803D" : "#7A1526" }}>
-                  {profile?.is_first_sale_completed ? "First Sale Complete" : "First Sale Pending"}
-                </span>
+                {profile?.is_first_sale_completed && (
+                  <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: "#DCFCE7", color: "#15803D" }}>
+                    First Sale Complete
+                  </span>
+                )}
               </div>
+            )}
+
+            {isFirstSale && (
+              <p className="text-xs mt-2 leading-relaxed" style={{ color: "#7A1526" }}>
+                Your first payout is released after delivery is confirmed.
+              </p>
             )}
           </div>
         </div>

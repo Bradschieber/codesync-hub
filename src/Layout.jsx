@@ -285,8 +285,12 @@ export default function Layout({ children, currentPageName }) {
           <div>
             <h4 className="text-white text-xs font-semibold tracking-widest uppercase mb-4">Builders</h4>
             <ul className="space-y-2.5 text-sm">
-              <li><button onClick={() => { track.builder.becomeFoundingBuilder({ source: 'footer' }); if (user && profile?.is_seller) { window.location.href = "/BuilderOnboarding"; } else { setBuilderModalOpen(true); } }} className="hover:text-indigo-400 transition-colors text-left">Become a Founding Builder</button></li>
-              <li><button onClick={() => base44.auth.redirectToLogin()} className="hover:text-indigo-400 transition-colors text-left">Builder Login</button></li>
+              {!isBuilder && (
+                <>
+                  <li><button onClick={() => { track.builder.becomeFoundingBuilder({ source: 'footer' }); if (user && profile?.is_seller) { window.location.href = "/BuilderOnboarding"; } else { setBuilderModalOpen(true); } }} className="hover:text-indigo-400 transition-colors text-left">Become a Founding Builder</button></li>
+                  <li><button onClick={() => base44.auth.redirectToLogin()} className="hover:text-indigo-400 transition-colors text-left">Builder Login</button></li>
+                </>
+              )}
               <li><Link to={createPageUrl("About")} className="hover:text-indigo-400 transition-colors">How It Works</Link></li>
             </ul>
           </div>

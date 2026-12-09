@@ -7,7 +7,7 @@ import StripePayoutStatus from "../components/dashboard/StripePayoutStatus";
 import SetupChecklist from "../components/dashboard/SetupChecklist";
 import BuilderApprovalStatus from "../components/dashboard/BuilderApprovalStatus";
 import { syncStripeStatus } from "@/lib/stripeSync";
-import { checklistVisible } from "@/lib/checklist";
+import { checklistVisible, sellingModes } from "@/lib/checklist";
 import { hasSpecOptions } from "@/lib/customBuildSpecs";
 
 const NAVY = "#1B2B4B";
@@ -24,6 +24,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [workshopPosts, setWorkshopPosts] = useState([]);
   const [referenceCount, setReferenceCount] = useState(0);
+  const [hasVisited, setHasVisited] = useState(true);
   const [workshopPromptDismissed, setWorkshopPromptDismissed] = useState(() => sessionStorage.getItem("workshop_prompt_dismissed") === "1");
 
   useEffect(() => { loadDashboard(); }, []);
@@ -34,6 +35,9 @@ export default function Dashboard() {
     try {
       const u = await base44.auth.me();
       setUser(u);
+      const welcomeKey = `dashboard_welcomed_${u.id}`;
+      setHasVisited(localStorage.getItem(welcomeKey) === "1");
+      localStorage.setItem(welcomeKey, "1");
       const profiles = await base44.entities.UserProfile.filter({ user_id: u.id });
       if (profiles.length > 0) {
         const p = profiles[0];
@@ -114,15 +118,16 @@ export default function Dashboard() {
   );
   const hasCompleteListing = hasCompleteProduct || hasCompleteCustomListing;
   const storefrontSetupComplete = !!(profile?.business_name && (profile?.business_city || profile?.location));
-  const showLaunchBanner = storefrontSetupComplete && !hasCompleteListing && !profile?.is_approved && !checklistVisible(profile);
+  const modes = sellingModes(profile);
+  const showLaunchBanner = modes.stock && storefrontSetupComplete && !hasCompleteListing && !profile?.is_approved && !checklistVisible(profile);
 
   const avgRating = reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
   const pendingRequests = requests.filter(r => r.status === "pending").length;
   const unreadMessages = messages.filter(m => !m.is_read).length;
 
   const stats = [
-    { label: "Active Listings", value: products.filter(p => p.status === "available").length, icon: Package, page: "DashboardActiveListings" },
-    { label: "Pending Requests", value: pendingRequests, icon: Hammer, page: "DashboardCustomBuilds" },
+    ...(modes.stock ? [{ label: "Active Listings", value: products.filter(p => p.status === "available").length, icon: Package, page: "DashboardActiveListings" }] : []),
+    ...(modes.custom ? [{ label: "Pending Requests", value: pendingRequests, icon: Hammer, page: "DashboardCustomBuilds" }] : []),
     { label: "Avg. Rating", value: avgRating > 0 ? avgRating.toFixed(1) : "-", icon: Star, page: "DashboardRatings" },
     { label: "Unread Messages", value: unreadMessages, icon: MessageSquare, page: "Messages" },
   ];
@@ -135,7 +140,7 @@ export default function Dashboard() {
           <div className="flex items-end justify-between">
             <div>
               <h1 className="text-4xl font-bold tracking-tight mb-1" style={{ color: "#1A1A1A" }}>Builder Dashboard</h1>
-              <p className="text-base" style={{ color: "#5A5A5A" }}>Welcome back, {profile?.business_name || user?.full_name}</p>
+              <p className="text-base" style={{ color: "#5A5A5A" }}>{hasVisited ? "Welcome back" : "Welcome"}, {profile?.business_name || user?.full_name}</p>
             </div>
             <div className="hidden sm:flex items-center gap-3">
               {profile?.id && (
@@ -149,15 +154,17 @@ export default function Dashboard() {
                   <Eye className="w-4 h-4" /> View Store
                 </Link>
               )}
-              <Link
-                to={createPageUrl("DashboardProducts")}
-                className="flex items-center gap-2 font-semibold px-5 py-3 text-sm text-white transition-colors"
-                style={{ backgroundColor: NAVY }}
-                onMouseEnter={e => e.currentTarget.style.backgroundColor = "#152038"}
-                onMouseLeave={e => e.currentTarget.style.backgroundColor = NAVY}
-              >
-                <Plus className="w-4 h-4" /> Add Product
-              </Link>
+              {modes.stock && (
+                <Link
+                  to={createPageUrl("DashboardProducts")}
+                  className="flex items-center gap-2 font-semibold px-5 py-3 text-sm text-white transition-colors"
+                  style={{ backgroundColor: NAVY }}
+                  onMouseEnter={e => e.currentTarget.style.backgroundColor = "#152038"}
+                  onMouseLeave={e => e.currentTarget.style.backgroundColor = NAVY}
+                >
+                  <Plus className="w-4 h-4" /> Add Product
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -286,15 +293,15 @@ export default function Dashboard() {
           ))}
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className={`grid gap-6 ${modes.custom ? "lg:grid-cols-2" : ""}`}>
           {/* Quick Actions */}
           <div className="border p-5" style={{ borderColor: "#E0DDD8", backgroundColor: "#FFFFFF" }}>
             <h2 className="font-bold text-sm uppercase tracking-widest mb-5" style={{ color: "#6B6B6B" }}>Quick Actions</h2>
             <div className="space-y-1">
               {[
                 { label: "Incoming Orders", sub: `${recentOrders.length} recent orders`, icon: ShoppingBag, page: "BuilderOrders" },
-                { label: "Manage Products", sub: `${products.length} listings`, icon: Package, page: "DashboardProducts" },
-                { label: "Custom Build Listings", sub: "Manage your offerings", icon: Hammer, page: "DashboardCustomBuilds" },
+                ...(modes.stock ? [{ label: "Manage Products", sub: `${products.length} listings`, icon: Package, page: "DashboardProducts" }] : []),
+                ...(modes.custom ? [{ label: "Custom Build Listings", sub: "Manage your offerings", icon: Hammer, page: "DashboardCustomBuilds" }] : []),
                 { label: "Messages", sub: `${unreadMessages} unread`, icon: MessageSquare, page: "Messages" },
                 { label: "Workshop Activity", sub: "Share your process & builds", icon: Camera, page: "DashboardWorkshop" },
                 { label: "Edit Profile", sub: "Update your builder page", icon: User, page: "DashboardProfile" },
@@ -325,6 +332,7 @@ export default function Dashboard() {
           </div>
 
           {/* Recent Build Requests */}
+          {modes.custom && (
           <div className="border p-5" style={{ borderColor: "#E0DDD8", backgroundColor: "#FFFFFF" }}>
             <div className="flex items-center justify-between mb-5">
               <h2 className="font-bold text-sm uppercase tracking-widest" style={{ color: "#6B6B6B" }}>Recent Build Requests</h2>
@@ -349,6 +357,7 @@ export default function Dashboard() {
               </div>
             )}
           </div>
+          )}
 
           {/* Recent Orders */}
           <div className="border p-5 lg:col-span-2" style={{ borderColor: "#E0DDD8", backgroundColor: "#FFFFFF" }}>

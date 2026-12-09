@@ -49,7 +49,7 @@ export default function NotificationPreferences({ form, setForm, error, note }) 
               value={phone}
               onChange={e => setForm(f => ({ ...f, notification_phone: e.target.value }))}
               onBlur={e => setForm(f => ({ ...f, notification_phone: normalizePhoneToE164(e.target.value) }))}
-              placeholder="(630) 204-4451"
+              placeholder="(555) 555-0123"
               className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
               style={{ borderColor: error ? "#B00020" : "#E5E7EB" }}
             />

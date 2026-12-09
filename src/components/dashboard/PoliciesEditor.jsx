@@ -223,17 +223,19 @@ export default function PoliciesEditor({ form, setForm }) {
           </>
         )}
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <SelectField
-            label="Payment schedule"
-            value={form.payment_schedule}
-            onChange={v => set("payment_schedule", v)}
-            options={[
-              { value: "full_upfront", label: "Full payment upfront" },
-              { value: "deposit_then_completion", label: "Deposit & balance on completion" },
-            ]}
-          />
-        </div>
+        {form.offers_custom_builds && (
+          <div className="grid sm:grid-cols-2 gap-4">
+            <SelectField
+              label="Payment schedule"
+              value={form.payment_schedule}
+              onChange={v => set("payment_schedule", v)}
+              options={[
+                { value: "full_upfront", label: "Full payment upfront" },
+                { value: "deposit_then_completion", label: "Deposit & balance on completion" },
+              ]}
+            />
+          </div>
+        )}
 
         <div className="mt-4">
           <label className={LABEL_STYLE} style={LABEL_COLOR}>Additional pricing notes <span className="font-normal" style={{ color: "#AAAAAA" }}>(optional)</span></label>

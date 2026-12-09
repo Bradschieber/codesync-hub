@@ -38,10 +38,11 @@ export function policiesDone(profile) {
 }
 
 export function businessDetailsDone(profile) {
+  const { custom } = sellingModes(profile);
   return (
     filled(profile?.years_experience) &&
     filled(profile?.instruments_per_year) &&
-    filled(profile?.typical_build_time) &&
+    (!custom || filled(profile?.typical_build_time)) &&
     filled(profile?.shipping_address_1) &&
     filled(profile?.shipping_postal_code)
   );
@@ -94,9 +95,9 @@ export function checklistVisible(profile) {
   return !(profile?.is_approved && paymentsConnected(profile));
 }
 
-/** Payments come after submitting for review (or once an admin approves early). */
-export function paymentsItemVisible(profile) {
-  return !!profile?.onboarding_submitted_at || !!profile?.is_approved;
+/** Payments can be connected at any point - before or after submitting for review. */
+export function paymentsItemVisible() {
+  return true;
 }
 
 const LISTING_LINK = { label: "Add a listing", to: "/DashboardProducts" };
@@ -155,14 +156,16 @@ export function buildChecklist(profile, { referenceCount = 0, productCount = 0, 
     {
       key: "business",
       title: "Business and shipping details",
-      desc: "Years building, instruments per year, typical build time, and your ship-from address.",
+      desc: sellingModes(profile).custom
+        ? "Years building, instruments per year, typical build time, and your ship-from address."
+        : "Years building, instruments per year, and your ship-from address.",
       time: "About 3 minutes",
       done: businessDetailsDone(profile),
     },
     {
       key: "references",
       title: "References",
-      desc: "Builders or customers who can vouch for your work.",
+      desc: "From past buyers, or a builder, teacher or shop who knows your work.",
       time: "About 5 minutes",
       done: referenceCount > 0,
     },

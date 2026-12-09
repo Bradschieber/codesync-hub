@@ -50,9 +50,12 @@ export default function ReferencesSection({ profile }) {
     <div className="border p-6" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
       <div className="flex items-start justify-between mb-1">
         <div>
-          <h2 className="font-bold text-sm" style={{ color: "#1A1A1A" }}>Buyer references</h2>
+          <h2 className="font-bold text-sm" style={{ color: "#1A1A1A" }}>References</h2>
           <p className="text-xs mt-1 leading-relaxed" style={{ color: "#7A7A7A" }}>
-            Verified references can strengthen your profile and help you earn a Verified Builder badge once enough approved references are on file.
+            From past buyers, or a builder, teacher or shop who knows your work. Verified references strengthen your profile and can earn you a Verified Builder badge.
+          </p>
+          <p className="text-xs mt-2 leading-relaxed font-semibold" style={{ color: "#9A7840" }}>
+            New to selling online? A builder, teacher or shop that knows your work counts.
           </p>
         </div>
         {verifiedCount >= 2 && (
@@ -68,7 +71,7 @@ export default function ReferencesSection({ profile }) {
         <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "#9A8878" }}>How it works</p>
         <ol className="space-y-1.5">
           {[
-            "Submit up to 2 references from past buyers, including their name, a short quote, and a way to contact them.",
+            "Submit up to 2 references - from past buyers, or from a builder, teacher or shop that knows your work - including their name, a short quote, and a way to contact them.",
             "Our team reaches out to verify that each reference is authentic.",
             "Once enough references are verified, your profile can earn the Verified Builder badge.",
             "Verified references can help buyers feel more comfortable starting a conversation.",
@@ -142,7 +145,7 @@ export default function ReferencesSection({ profile }) {
         <div className="mt-5 border p-5 space-y-4" style={{ borderColor: "#E8D9B8", backgroundColor: "#FFFAF2" }}>
           <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#9A8060" }}>Add a reference</p>
           <div>
-            <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Buyer name *</label>
+            <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Name *</label>
             <input
               required
               value={form.buyer_name}
@@ -153,7 +156,7 @@ export default function ReferencesSection({ profile }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Buyer quote *</label>
+            <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Their quote *</label>
             <textarea
               required
               rows={3}
@@ -166,7 +169,7 @@ export default function ReferencesSection({ profile }) {
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Buyer email</label>
+              <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Their email</label>
               <input
                 type="email"
                 value={form.contact_email}
@@ -177,7 +180,7 @@ export default function ReferencesSection({ profile }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Buyer phone</label>
+              <label className="block text-xs font-medium mb-1" style={{ color: "#5A5A5A" }}>Their phone</label>
               <input
                 type="tel"
                 value={form.contact_phone}

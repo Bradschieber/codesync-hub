@@ -226,7 +226,7 @@ export default function SetupChecklist({ profile, referenceCount = 0, productCou
       {showPayments && (
         <>
           <div className="px-6 pt-4 pb-2" style={{ borderTop: "1px solid #F2EFEA" }}>
-            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#9A9A9A" }}>Final step</p>
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#9A9A9A" }}>Payments</p>
           </div>
           <Link
             to="/BuilderChecklistItem?item=payments"
@@ -241,7 +241,7 @@ export default function SetupChecklist({ profile, referenceCount = 0, productCou
                 <CreditCard className="w-3.5 h-3.5" style={{ color: NAVY }} /> Connect payments
               </p>
               <p className="text-xs leading-relaxed mt-0.5" style={{ color: "#5A5A5A" }}>
-                Connect your Stripe account so you can get paid. Required before you can accept orders.
+                Connect your Stripe account so you can get paid. Connecting now, or after your storefront is approved, are both fine. Required before you can accept orders.
               </p>
               <p className="text-xs mt-1 flex items-center gap-1" style={{ color: "#9A9A9A" }}>
                 <Clock className="w-3 h-3" /> About 10 minutes

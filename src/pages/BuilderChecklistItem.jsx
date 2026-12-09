@@ -36,7 +36,7 @@ const ITEM_META = {
   },
   references: {
     title: "References",
-    intro: "Builders or customers who can vouch for your work.",
+    intro: "From past buyers, or a builder, teacher or shop who knows your work.",
     time: "About 5 minutes",
   },
   notifications: {
@@ -274,8 +274,17 @@ export default function BuilderChecklistItem() {
               </p>
               <div className="grid sm:grid-cols-2 gap-3 mb-5">
                 {[
-                  { label: "Deposit policy", value: form.deposit_required ? `${form.deposit_type === "fixed" ? `$${form.deposit_fixed_amount}` : `${form.deposit_percent}%`} deposit required` : "No deposit required" },
-                  { label: "Expected build timeline", value: form.typical_build_time || "Not specified" },
+                  ...(form.offers_custom_builds ? [
+                    {
+                      label: "Deposit policy",
+                      value: !form.deposit_required
+                        ? "No deposit required"
+                        : form.deposit_type === "fixed"
+                          ? (form.deposit_fixed_amount ? `$${form.deposit_fixed_amount} deposit required` : "Not set")
+                          : (form.deposit_percent ? `${form.deposit_percent}% deposit required` : "Not set"),
+                    },
+                    { label: "Expected build timeline", value: form.typical_build_time || "Not specified" },
+                  ] : []),
                   { label: "Return policy", value: form.returns_accepted === "yes" ? `Returns accepted (${form.return_window_days || "?"}d window)` : form.returns_accepted === "no" ? "No returns" : form.returns_accepted === "case_by_case" ? "Case-by-case" : "Not specified" },
                   { label: "Warranty policy", value: form.warranty_duration || (form.warranty_coverage?.find((c) => c.duration)?.duration ? "Coverage defined" : "Not specified") },
                 ].map(({ label, value }) => (
@@ -310,9 +319,11 @@ export default function BuilderChecklistItem() {
                 <Field label="Instruments Per Year *">
                   <input type="number" min="0" value={form.instruments_per_year ?? ""} onChange={(e) => updateForm("instruments_per_year", e.target.value === "" ? "" : Number(e.target.value))} placeholder="e.g. 10" className="w-full border px-3 py-2.5 text-sm focus:outline-none" style={INPUT_STYLE} />
                 </Field>
-                <Field label="Typical Build Time *">
-                  <input value={form.typical_build_time || ""} onChange={(e) => updateForm("typical_build_time", e.target.value)} placeholder="e.g. 3-6 months" className="w-full border px-3 py-2.5 text-sm focus:outline-none" style={INPUT_STYLE} />
-                </Field>
+                {form.offers_custom_builds && (
+                  <Field label="Typical Build Time *">
+                    <input value={form.typical_build_time || ""} onChange={(e) => updateForm("typical_build_time", e.target.value)} placeholder="e.g. 3-6 months" className="w-full border px-3 py-2.5 text-sm focus:outline-none" style={INPUT_STYLE} />
+                  </Field>
+                )}
               </div>
             </div>
 
