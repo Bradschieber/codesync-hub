@@ -67,6 +67,7 @@ const faqSections = [
   },
   {
     title: "Orders, Payments, and Payouts",
+    footnotePage: "BuilderGettingPaid",
     items: [
       {
         question: "How are payments handled?",
@@ -245,6 +246,19 @@ export default function BuilderFAQ() {
                 <FAQItem key={item.question} question={item.question} answer={item.answer} />
               ))}
             </div>
+            {section.footnotePage && (
+              <p className="text-sm leading-relaxed pt-5" style={{ color: "#6B6B6B" }}>
+                For the full timeline with examples, see{" "}
+                <Link
+                  to={createPageUrl(section.footnotePage)}
+                  className="underline font-medium"
+                  style={{ color: NAVY }}
+                >
+                  Getting Paid
+                </Link>
+                .
+              </p>
+            )}
           </div>
         ))}
       </div>

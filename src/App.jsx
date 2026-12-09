@@ -30,6 +30,7 @@ import AdminAcceptanceAuditTrail from './pages/AdminAcceptanceAuditTrail';
 import AdminAnalytics from './pages/AdminAnalytics';
 import AdminContactMessages from './pages/AdminContactMessages';
 import BuilderQuickStartGuide from './pages/BuilderQuickStartGuide';
+import BuilderGettingPaid from './pages/BuilderGettingPaid';
 import BuilderChecklistItem from './pages/BuilderChecklistItem';
 import AdminSettings from './pages/AdminSettings';
 import NoindexMeta from './components/prelaunch/NoindexMeta';
@@ -104,6 +105,7 @@ const AuthenticatedApp = () => {
       <Route path="/AdminAnalytics" element={<LayoutWrapper currentPageName="AdminAnalytics"><AdminAnalytics /></LayoutWrapper>} />
       <Route path="/AdminContactMessages" element={<LayoutWrapper currentPageName="AdminContactMessages"><AdminContactMessages /></LayoutWrapper>} />
       <Route path="/BuilderQuickStartGuide" element={<LayoutWrapper currentPageName="BuilderQuickStartGuide"><BuilderQuickStartGuide /></LayoutWrapper>} />
+      <Route path="/BuilderGettingPaid" element={<LayoutWrapper currentPageName="BuilderGettingPaid"><BuilderGettingPaid /></LayoutWrapper>} />
       <Route path="/legal/terms-of-use" element={<LayoutWrapper currentPageName="LegalDocumentPublic"><LegalDocumentPublic /></LayoutWrapper>} />
       <Route path="/legal/privacy-policy" element={<LayoutWrapper currentPageName="LegalDocumentPublic"><LegalDocumentPublic /></LayoutWrapper>} />
       <Route path="/legal/builder-terms" element={<LayoutWrapper currentPageName="LegalDocumentPublic"><LegalDocumentPublic /></LayoutWrapper>} />

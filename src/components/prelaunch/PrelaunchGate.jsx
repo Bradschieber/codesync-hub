@@ -4,7 +4,7 @@ import { loadSiteSettings } from "@/lib/siteSettings";
 import ComingSoon from "./ComingSoon";
 
 // Pages that stay reachable to signed-out visitors while pre-launch mode is on.
-const ALWAYS_PUBLIC = ["/builderlanding", "/founderletter", "/builderquickstartguide", "/terms"];
+const ALWAYS_PUBLIC = ["/builderlanding", "/founderletter", "/builderquickstartguide", "/buildergettingpaid", "/terms"];
 
 function isAlwaysPublic(pathname) {
   const path = (pathname || "").toLowerCase();

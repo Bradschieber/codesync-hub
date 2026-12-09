@@ -261,6 +261,11 @@ export default function BuilderLanding() {
           <p className="text-sm text-gray-400 leading-relaxed mt-8 pt-6 border-t border-[#E5E8EC]">
             On a $3,000 instrument paid with a US card, you'd keep about $2,763 after the platform fee and card processing.
           </p>
+          <Link
+            to={createPageUrl("BuilderGettingPaid")}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors mt-4">
+            How payouts work <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </section>
 

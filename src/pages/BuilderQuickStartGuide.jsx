@@ -286,6 +286,9 @@ export default function BuilderQuickStartGuide() {
             business and bank details. You can do it before or after approval, but you won't be able to accept orders or
             quote requests until it's done.
           </P>
+          <P>
+            See <GuideLink to={createPageUrl("BuilderGettingPaid")}>Getting Paid</GuideLink> for how payouts work.
+          </P>
 
           <SectionHeading>Photo tips</SectionHeading>
           <UL>

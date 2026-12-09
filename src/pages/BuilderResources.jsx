@@ -12,6 +12,11 @@ const faqResources = [
     page: "BuilderQuickStartGuide",
   },
   {
+    title: "Getting Paid",
+    description: "When and how payouts reach you, with examples.",
+    page: "BuilderGettingPaid",
+  },
+  {
     title: "Builder FAQ",
     description: "Answers to common questions about Stringed Collective - payments, shipping, custom builds, and more.",
     page: "BuilderFAQ",
