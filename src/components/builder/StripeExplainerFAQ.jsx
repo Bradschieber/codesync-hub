@@ -16,7 +16,7 @@ const STRIPE_FAQ = [
   },
   {
     q: "When do I actually get paid?",
-    a: "Once an order ships and the buyer confirms receipt, your payout is released. For first-time sales there's a short hold period while we verify everything went smoothly - this is standard practice and protects both buyers and builders. After that, funds typically arrive in your bank within 2-3 business days.",
+    a: "For stock builds, we verify your tracking and release your payout within 24 hours. Stripe then sends it to your bank, usually within 2 business days. For custom builds, your deposit is released within 1 business day of the buyer paying, and your final balance follows the same 24-hour timeline once tracking is verified. On your very first sale, the final payout waits until the carrier confirms delivery (your deposit is not held). Your very first Stripe payout also takes longer, usually 7 to 14 days, because of a Stripe rule for new accounts. See Getting Paid for examples.",
   },
   {
     q: "What does Stringed Collective charge?",

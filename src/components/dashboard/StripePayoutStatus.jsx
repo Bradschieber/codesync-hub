@@ -111,7 +111,7 @@ export default function StripePayoutStatus({ profile, onStatusUpdated }) {
 
             {isFirstSale && (
               <p className="text-xs mt-2 leading-relaxed" style={{ color: "#7A1526" }}>
-                Your first payout is released after delivery is confirmed.
+                On your first sale, the final balance is released after delivery is confirmed. Your custom-build deposit is released within 1 business day.
               </p>
             )}
           </div>

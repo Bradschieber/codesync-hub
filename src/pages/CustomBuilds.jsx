@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Link } from "react-router-dom";
-import { createPageUrl } from "@/utils";
 import { Guitar, Clock, DollarSign, X, Check, ArrowRight } from "lucide-react";
+import BuilderAccountFormModal from "../components/builder/BuilderAccountFormModal";
 
 const NAVY = "#1B2B4B";
 
@@ -12,6 +11,7 @@ export default function CustomBuilds() {
   const [selectedListing, setSelectedListing] = useState(null);
   const [user, setUser] = useState(null);
   const [acceptingIds, setAcceptingIds] = useState(new Set());
+  const [builderModalOpen, setBuilderModalOpen] = useState(false);
 
   useEffect(() => { loadData(); }, []);
 
@@ -37,15 +37,15 @@ export default function CustomBuilds() {
               <p className="text-base" style={{ color: "#5A5A5A" }}>Work directly with a builder to commission your instrument.</p>
             </div>
             <div className="sm:text-right">
-              <Link
-                to={createPageUrl("JoinBuilders")}
+              <button
+                onClick={() => setBuilderModalOpen(true)}
                 className="inline-flex items-center gap-2 font-semibold text-sm px-6 py-3 border transition-colors"
                 style={{ borderColor: NAVY, color: NAVY, backgroundColor: "#FFFFFF" }}
                 onMouseEnter={e => { e.currentTarget.style.backgroundColor = "#EEF1F7"; }}
                 onMouseLeave={e => { e.currentTarget.style.backgroundColor = "#FFFFFF"; }}
               >
-                Are you a builder? Apply <ArrowRight className="w-4 h-4" />
-              </Link>
+                Are you a builder? Create your builder profile <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>
@@ -123,6 +123,8 @@ export default function CustomBuilds() {
           </div>
         )}
       </div>
+
+      {builderModalOpen && <BuilderAccountFormModal onClose={() => setBuilderModalOpen(false)} />}
 
       {selectedListing && (
         <CustomBuildRequestModal

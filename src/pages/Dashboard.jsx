@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { Package, Hammer, MessageSquare, User, Star, ShoppingBag, Plus, ArrowRight, RotateCcw, Users, ShieldCheck, Camera, X, Eye, Rocket, Check, BookOpen } from "lucide-react";
 import StripePayoutStatus from "../components/dashboard/StripePayoutStatus";
 import SetupChecklist from "../components/dashboard/SetupChecklist";
+import BuilderAccountFormModal from "../components/builder/BuilderAccountFormModal";
 import BuilderApprovalStatus from "../components/dashboard/BuilderApprovalStatus";
 import { syncStripeStatus } from "@/lib/stripeSync";
 import { checklistVisible, sellingModes } from "@/lib/checklist";
@@ -57,6 +58,7 @@ export default function Dashboard() {
   const [referenceCount, setReferenceCount] = useState(0);
   const [hasVisited, setHasVisited] = useState(true);
   const [workshopPromptDismissed, setWorkshopPromptDismissed] = useState(() => sessionStorage.getItem("workshop_prompt_dismissed") === "1");
+  const [builderModalOpen, setBuilderModalOpen] = useState(false);
 
   useEffect(() => { loadDashboard(); }, []);
 
@@ -123,18 +125,21 @@ export default function Dashboard() {
 
   if (!profile?.is_seller && profile?.account !== "seller" && profile?.account !== "admin") {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-24 text-center">
-        <Hammer className="w-12 h-12 mx-auto mb-5" style={{ color: "#CCCCCC" }} strokeWidth={1.5} />
-        <h2 className="text-2xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Builder Access Required</h2>
-        <p className="text-base mb-8" style={{ color: "#5A5A5A" }}>You need a builder account to access the dashboard.</p>
-        <Link
-          to={createPageUrl("JoinBuilders")}
-          className="inline-block font-semibold px-8 py-4 text-sm text-white transition-colors"
-          style={{ backgroundColor: NAVY }}
-        >
-          Apply to Join as Builder
-        </Link>
-      </div>
+      <>
+        <div className="max-w-2xl mx-auto px-4 py-24 text-center">
+          <Hammer className="w-12 h-12 mx-auto mb-5" style={{ color: "#CCCCCC" }} strokeWidth={1.5} />
+          <h2 className="text-2xl font-bold mb-3" style={{ color: "#1A1A1A" }}>Builder Access Required</h2>
+          <p className="text-base mb-8" style={{ color: "#5A5A5A" }}>You need a builder account to access the dashboard.</p>
+          <button
+            onClick={() => setBuilderModalOpen(true)}
+            className="inline-block font-semibold px-8 py-4 text-sm text-white transition-colors"
+            style={{ backgroundColor: NAVY }}
+          >
+            Create Your Builder Profile
+          </button>
+        </div>
+        {builderModalOpen && <BuilderAccountFormModal onClose={() => setBuilderModalOpen(false)} />}
+      </>
     );
   }
 

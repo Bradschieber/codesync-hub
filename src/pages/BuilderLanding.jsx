@@ -20,17 +20,17 @@ const WHAT_YOU_GET = [
   {
     icon: Wallet,
     title: "Deposits that start the build",
-    body: "On custom builds, the buyer pays your deposit up front, and it's released to you so you can buy materials and get started. The final payment is collected before the instrument ships."
+    body: "On custom builds, the buyer pays your deposit up front. After the buyer pays your deposit, we review it and release it to you within 1 business day, so you can buy materials and start building. The final payment is collected before the instrument ships."
   },
   {
     icon: ShieldCheck,
     title: "Protected payments",
-    body: "Every payment runs through Stripe. Payouts are released once your shipment is verified, and we step in if a buyer doesn't follow through."
+    body: "Every payment runs through Stripe. We verify your tracking and release your payout within 24 hours. Stripe then sends it to your bank, usually within 2 business days. We step in if a buyer doesn't follow through."
   },
   {
     icon: Truck,
     title: "Shipping made clearer",
-    body: "Buyers see live carrier rates at checkout, and verified tracking keeps everyone informed from your bench to their door."
+    body: "Buyers see shipping costs up front at checkout, and verified tracking keeps everyone informed from your bench to their door."
   },
   {
     icon: Store,
@@ -53,10 +53,10 @@ const WHAT_YOU_GET = [
 const CUSTOM_BUILD_STEPS = [
   { title: "A buyer requests a quote", body: "Choosing from the options you offer." },
   { title: "You send a quote", body: "The buyer reviews it along with your terms, accepts, and pays your deposit." },
-  { title: "The deposit is released to you", body: "So you can buy materials and start building." },
+  { title: "The deposit is released to you", body: "We review your deposit and release it to you within 1 business day, so you can buy materials and start building." },
   { title: "You build", body: "Keeping the buyer updated through messages and workshop updates." },
   { title: "You mark the build complete", body: "And the buyer is prompted to pay the final balance before it ships." },
-  { title: "You ship and get paid", body: "Upload tracking, and your payout is released once the shipment is verified." }
+  { title: "You ship and get paid", body: "Upload tracking. We verify it and release your payout within 24 hours, then Stripe sends it to your bank, usually within 2 business days." }
 ];
 
 export default function BuilderLanding() {
@@ -209,7 +209,7 @@ export default function BuilderLanding() {
         </div>
 
         <p className="text-xs sm:text-sm text-gray-400 leading-relaxed mt-10 pt-6 border-t border-[#E5E8EC] max-w-3xl">
-          Selling a finished instrument? Even simpler: the buyer pays at checkout, you ship with tracking, and your payout is released once the shipment is verified. On your very first sale, payout is released after delivery is confirmed.
+          Selling a finished instrument? Even simpler: the buyer pays at checkout, you ship with tracking, and we verify it and release your payout within 24 hours. On your very first sale, your payout is released once the carrier confirms delivery. For custom builds, that first-sale wait applies only to the final balance; your deposit is still released within 1 business day.
         </p>
       </section>
 
@@ -223,7 +223,7 @@ export default function BuilderLanding() {
           {[
             { step: "01", title: "Set up your shop", body: "Your name, your story, and a few photos. About 10 minutes, and you'll see a preview of your storefront at the end." },
             { step: "02", title: "Add your first build", body: "List an instrument you have for sale, or choose the custom build options you offer." },
-            { step: "03", title: "Finish the checklist and go live", body: "Add your policies and references, then submit for review. We'll get back to you within 1 to 2 business days. Connect Stripe so you can get paid." }
+            { step: "03", title: "Finish the checklist and go live", body: "Finish the checklist and submit for review. We reply within 1 to 2 business days and email you when you're approved. Then connect Stripe: once you're approved and Stripe is connected, we switch your storefront live. Until it's live, it can't take orders or custom build requests." }
           ].map(({ step, title, body }) =>
             <div key={step} className="border-t-2 border-[#1B2B4B] pt-5">
               <p className="text-xs font-bold tracking-widest text-gray-300 mb-3">{step}</p>
@@ -252,10 +252,10 @@ export default function BuilderLanding() {
               <strong style={{ color: NAVY }}>No listing fees. No monthly fees.</strong>
             </li>
             <li>
-              <strong style={{ color: NAVY }}>5% platform fee</strong> on completed sales.
+              <strong style={{ color: NAVY }}>5% platform fee</strong> on the instrument price only, never on shipping or tax. This is our founding builder rate, and founding builders keep it even if our standard rate changes later.
             </li>
             <li>
-              <strong style={{ color: NAVY }}>Standard card processing by Stripe:</strong> 2.9% + 30¢ per payment for US cards. Like any online sale, this is deducted from each payment. International cards may include an additional fee.
+              <strong style={{ color: NAVY }}>Standard card processing by Stripe:</strong> 2.9% + 30¢ per payment for US cards. Like any online sale, this is deducted from each payment. International cards may include an additional fee. A custom build has two payments (deposit and final balance), so Stripe's 30¢ applies to each.
             </li>
           </ul>
           <p className="text-sm text-gray-400 leading-relaxed mt-8 pt-6 border-t border-[#E5E8EC]">

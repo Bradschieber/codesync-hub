@@ -136,7 +136,7 @@ const faqSections = [
       },
       {
         question: "How do I get help?",
-        answer: "If you need help with an order, payment, shipping issue, return question, or transaction problem, contact Stringed Collective support through the platform's support tools.",
+        answer: "If you need help with an order, payment, shipping issue, return question, or transaction problem, email us at info@stringedcollective.com. We usually reply within 1 business day.",
       },
     ],
   },

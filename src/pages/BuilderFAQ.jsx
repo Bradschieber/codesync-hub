@@ -71,31 +71,31 @@ const faqSections = [
     items: [
       {
         question: "How are payments handled?",
-        answer: "All payments are processed through Stringed Collective. We collect buyer payments, hold funds when needed, verify shipment, and release payouts based on the stage of the order.\n\nThat structure helps protect both builders and buyers, and it keeps the transaction clear from start to finish.",
+        answer: "All payments are processed through Stringed Collective. We collect buyer payments, hold funds when needed, verify shipment, and release payouts based on the stage of the order.\n\nThat structure helps protect both builders and buyers, and it keeps the transaction clear from start to finish.\n\nYour very first Stripe payout takes longer, usually 7 to 14 days. That's a Stripe rule for new accounts. See Getting Paid below for the full timeline with examples.",
       },
       {
-        question: "What does \"guaranteed transactions\" mean?",
+        question: "How does Stringed Collective protect each sale?",
         answer: "Stringed Collective acts as the trusted broker between builders and buyers. We manage payments, verify shipment information, and step in if a transaction breaks down or one side does not follow through.\n\nThe goal is to make high-trust, high-value instrument sales feel safer for everyone involved.",
       },
       {
         question: "When do builders get paid for stock builds?",
-        answer: "For stock builds, the buyer pays through the platform and the builder ships the instrument. Once valid tracking is uploaded and the shipment is verified, Stringed Collective releases the payout.\n\nFor a builder's first transaction, payout is released after delivery confirmation as part of first-transaction protection.",
+        answer: "For stock builds, the buyer pays through the platform and you ship the instrument. We verify your tracking and release your payout within 24 hours. Stripe then sends it to your bank, usually within 2 business days.\n\nOn your very first sale, your payout is released once the carrier confirms delivery, instead of when tracking is verified. For custom builds, this applies only to the final balance. Your deposit is still released within 1 business day.",
       },
       {
         question: "How do custom-build deposits work?",
-        answer: "For custom builds, the buyer pays the deposit set by the builder's policy. That deposit confirms the buyer's commitment to the project.\n\nOnce the deposit is received, it is released to the builder so materials can be purchased and work can begin. Receiving the deposit does not change the builder's responsibility to complete the order according to the agreed terms.",
+        answer: "For custom builds, the buyer pays the deposit set by the builder's policy. After the buyer pays your deposit, we review it and release it to you within 1 business day, so you can buy materials and start building.\n\nReceiving the deposit does not change the builder's responsibility to complete the order according to the agreed terms.",
       },
       {
         question: "When is the final payment released for a custom build?",
-        answer: "When the builder marks the build complete, the buyer is prompted to make the final payment. The instrument should not ship until that payment has been received through the platform.\n\nAfter the builder ships the order and uploads valid tracking, Stringed Collective verifies the shipment and then releases the final payout.",
+        answer: "When the builder marks the build complete, the buyer is prompted to make the final payment. The instrument should not ship until that payment has been received through the platform.\n\nAfter you ship and upload valid tracking, we verify it and release your final payout within 24 hours. Stripe then sends it to your bank, usually within 2 business days.",
       },
       {
         question: "What is shipment verification?",
-        answer: "Shipment verification is the step where Stringed Collective confirms that the tracking number is valid and that the shipment is active with the carrier before releasing payout.\n\nThis helps protect both sides of the transaction and keeps the payout process tied to real shipment activity.",
+        answer: "Shipment verification is the step where Stringed Collective confirms that the tracking number is valid and that the shipment is active with the carrier before releasing payout.\n\nWe release the payout within 24 hours of verifying tracking. This helps protect both sides of the transaction and keeps the payout process tied to real shipment activity.",
       },
       {
         question: "What is first-transaction protection?",
-        answer: "For a builder's first transaction on the platform, payout is released after delivery confirmation rather than immediately after shipment verification.\n\nThis extra step helps protect the marketplace early in a builder's selling history and builds trust for future transactions.",
+        answer: "On your very first sale, your payout is released once the carrier confirms delivery, instead of when tracking is verified. For custom builds, this applies only to the final balance. Your deposit is still released within 1 business day.\n\nThis extra step helps protect the marketplace early in a builder's selling history and builds trust for future transactions.",
       },
     ],
   },
@@ -133,7 +133,7 @@ const faqSections = [
     items: [
       {
         question: "What does Stringed Collective cost?",
-        answer: "There are no listing fees or monthly subscription fees. Stringed Collective collects a 5% platform fee on completed sales, subject to any approved founding-builder or promotional program. Card payments are processed by Stripe, and standard processing fees (currently 2.9% + 30¢ per payment for US cards, with an additional fee for international cards) are deducted from each payment before payout.",
+        answer: "There are no listing fees or monthly subscription fees. 5% platform fee on the instrument price only, never on shipping or tax. This is our founding builder rate, and founding builders keep it even if our standard rate changes later. Card payments are processed by Stripe at 2.9% + 30¢ per payment for US cards (international cards cost a little more). A custom build has two payments (deposit and final balance), so Stripe's 30¢ applies to each.",
       },
       {
         question: "Can I complete a transaction outside the platform with a buyer I met on Stringed Collective?",
@@ -170,7 +170,7 @@ const faqSections = [
       },
       {
         question: "How do I get help?",
-        answer: "If you need help with your storefront, listings, orders, payouts, or a transaction issue, contact Stringed Collective support through the platform's builder support tools.",
+        answer: "If you need help with your storefront, listings, orders, payouts, or a transaction issue, email us at info@stringedcollective.com. We usually reply within 1 business day.",
       },
     ],
   },

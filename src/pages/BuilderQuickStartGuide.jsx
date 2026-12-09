@@ -107,8 +107,9 @@ export default function BuilderQuickStartGuide() {
           <P>
             <Lead>A quick note on timing:</Lead> We're still in our early-builder phase, testing the process and
             smoothing out rough edges before we launch marketing and promotion. There's no rush to get everything
-            perfect. Nothing goes live on the public site until we've reviewed and approved it, and everything is easy
-            to change later.
+            perfect. Nothing goes live until we've reviewed and approved it and your Stripe account is connected, and
+            everything is easy to change later. We're in pre-launch right now, so the public sees a Coming Soon page
+            until launch. Your shop will be ready and waiting when we open.
           </P>
 
           <SectionHeading>How setup works</SectionHeading>
@@ -127,11 +128,16 @@ export default function BuilderQuickStartGuide() {
               details, references, and notification preferences. Do them in any order, whenever it suits you.
             </li>
             <li>
-              <Lead>Submit for review.</Lead> We review every storefront and get back to you within 1 to 2 business days.
+              <Lead>Submit for review.</Lead> We review every storefront and reply within 1 to 2 business days. We email
+              you when you're approved.
             </li>
             <li>
               <Lead>Connect payments.</Lead> Connect your Stripe account so you can get paid. You'll need this before you
               can accept orders or quote requests.
+            </li>
+            <li>
+              <Lead>Go live.</Lead> Once you're approved and Stripe is connected, we switch your storefront live. Until
+              then it can't take orders or custom build requests.
             </li>
           </OL>
           <P>
@@ -277,7 +283,9 @@ export default function BuilderQuickStartGuide() {
           <P>
             Once the required items are done, accept the Terms of Use and Builder Terms and submit. We personally review
             every storefront before it goes live, mostly to make sure everything displays properly. We'll be in touch
-            within 1 to 2 business days, and you can keep editing while you wait.
+            within 1 to 2 business days, and you can keep editing while you wait. We email you when you're approved.
+            Approval alone doesn't publish your shop: once you're approved and Stripe is connected, we switch your
+            storefront live.
           </P>
 
           <SectionHeading>Connect payments</SectionHeading>
@@ -285,6 +293,10 @@ export default function BuilderQuickStartGuide() {
             Connect your Stripe account so we can pay you for sales. It takes about 10 minutes and asks for basic
             business and bank details. You can do it before or after approval, but you won't be able to accept orders or
             quote requests until it's done.
+          </P>
+          <P>
+            Your dashboard shows where you are: Not started means you haven't begun, In progress means Stripe still
+            needs something from you, and Connected means you're all set.
           </P>
           <P>
             See <GuideLink to={createPageUrl("BuilderGettingPaid")}>Getting Paid</GuideLink> for how payouts work.
