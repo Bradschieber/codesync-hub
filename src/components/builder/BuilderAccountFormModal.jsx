@@ -54,8 +54,8 @@ export default function BuilderAccountFormModal({ onClose }) {
               <div className="space-y-3 mb-6">
                 {[
                   { step: "1", label: "Create a free account", detail: "Sign up with your email and verify - takes under a minute." },
-                  { step: "2", label: "Build your storefront", detail: "We'll walk you through your shop, story, policies, and first listing." },
-                  { step: "3", label: "Go live after review", detail: "Our team approves your storefront within 1-2 business days." },
+                  { step: "2", label: "Build your storefront", detail: "Your shop, story, photos and first build." },
+                  { step: "3", label: "Go live", detail: "Finish a short checklist (policies, references), we review within 1-2 business days, and you connect Stripe to get paid." },
                 ].map(({ step, label, detail }) => (
                   <div key={step} className="flex items-start gap-4">
                     <div className="w-7 h-7 flex-shrink-0 flex items-center justify-center text-xs font-bold text-white rounded-full" style={{ backgroundColor: NAVY }}>{step}</div>
@@ -66,7 +66,7 @@ export default function BuilderAccountFormModal({ onClose }) {
                   </div>
                 ))}
               </div>
-              <div className="mb-6 p-3 border-l-2" style={{ borderColor: "#9B1B30", backgroundColor: "#F9E5E8" }}>
+              <div className="mb-6 p-3 border-l-2" style={{ borderColor: "#D8D4CE", backgroundColor: "#FAFAF8" }}>
                 <p className="text-xs font-bold mb-0.5" style={{ color: "#333333" }}>After you verify your email</p>
                 <p className="text-xs leading-relaxed" style={{ color: "#333333" }}>You'll be taken directly into your storefront setup. No need to come back here.</p>
               </div>
@@ -79,7 +79,8 @@ export default function BuilderAccountFormModal({ onClose }) {
               >
                 Create a Free Account & Get Started →
               </button>
-              <p className="text-xs text-center mt-3" style={{ color: "#9A9A9A" }}>Already have an account? Sign in to go straight to your builder setup.</p>
+              <p className="text-xs text-center mt-3" style={{ color: "#5A5A5A" }}>On the next screen, click Create an account at the bottom.</p>
+              <p className="text-xs text-center mt-1" style={{ color: "#9A9A9A" }}>Already have an account? Sign in to go straight to your builder setup.</p>
             </div>
           )}
 
