@@ -4,6 +4,7 @@ import { utcToLocalDate } from "@/lib/dates";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, CheckCircle, MessageSquare, X, FileText, Loader2, AlertTriangle } from "lucide-react";
+import { cleanPolicyText } from "@/lib/paymentSchedule";
 
 const NAVY = "#1B2B4B";
 const AMBER = "#9B1B30";
@@ -405,7 +406,7 @@ export default function OrderFormReview() {
         {(form.policy_deposit_summary || form.policy_return_summary || form.policy_warranty_summary) && (
           <div className="bg-white rounded-2xl border border-stone-200 p-6 mb-5">
             <Section title="Builder Policies">
-              {form.policy_deposit_summary && <div className="mb-3"><p className="text-xs font-semibold text-stone-500 mb-0.5">Deposit & Cancellation</p><p className="text-sm text-stone-700">{form.policy_deposit_summary}</p></div>}
+              {form.policy_deposit_summary && <div className="mb-3"><p className="text-xs font-semibold text-stone-500 mb-0.5">Deposit & Cancellation</p><p className="text-sm text-stone-700">{cleanPolicyText(form.policy_deposit_summary)}</p></div>}
               {form.policy_return_summary && <div className="mb-3"><p className="text-xs font-semibold text-stone-500 mb-0.5">Returns</p><p className="text-sm text-stone-700">{form.policy_return_summary}</p></div>}
               {form.policy_warranty_summary && <div><p className="text-xs font-semibold text-stone-500 mb-0.5">Warranty</p><p className="text-sm text-stone-700">{form.policy_warranty_summary}</p></div>}
             </Section>

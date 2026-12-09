@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.21';
 import { jsPDF } from 'npm:jspdf@4.0.0';
 import { resolveCaller, isAdmin, isPartyToOrder } from '../../shared/guards.js';
+import { paymentScheduleLabel } from '../../shared/paymentSchedule.js';
 
 const AGREEMENT_VERSION = "1.0";
 
@@ -240,7 +241,7 @@ function buildPdf({ order, buyer, builder, builderProfile, agreementNumber, gene
       ? `$${builderProfile.deposit_fixed_amount} fixed deposit`
       : `${builderProfile.deposit_percent}% deposit`;
     row("Deposit Required", depositLabel);
-    if (builderProfile.payment_schedule) row("Payment Schedule", builderProfile.payment_schedule);
+    if (builderProfile.payment_schedule) row("Payment Schedule", paymentScheduleLabel(builderProfile.payment_schedule));
     if (builderProfile.payment_methods) row("Accepted Methods", builderProfile.payment_methods);
     if (builderProfile.pricing_notes) bodyText(builderProfile.pricing_notes, 2);
   }

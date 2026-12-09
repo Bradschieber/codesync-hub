@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { ChevronLeft, Save, Send, ChevronDown, ChevronUp, Loader2, CheckCircle, ImagePlus } from "lucide-react";
 import SpecificationsForm from "../components/dashboard/SpecificationsForm";
+import { paymentScheduleLabel } from "@/lib/paymentSchedule";
 
 const NAVY = "#1B2B4B";
 const AMBER = "#9B1B30";
@@ -184,7 +185,7 @@ export default function OrderFormEditor() {
       ? `${p.deposit_percent}%`
       : p.deposit_fixed_amount ? `$${p.deposit_fixed_amount.toLocaleString()}` : "Required";
     const refundable = p.deposit_refundable === "yes" ? "Refundable" : p.deposit_refundable === "partial" ? "Partially refundable" : "Non-refundable";
-    return `${amount} deposit required. ${refundable}.${p.payment_schedule ? " " + p.payment_schedule : ""}`;
+    return `${amount} deposit required. ${refundable}.${p.payment_schedule ? " " + paymentScheduleLabel(p.payment_schedule) : ""}`;
   }
 
   function buildReturnSummary(p) {

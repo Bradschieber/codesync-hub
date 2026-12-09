@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { paymentScheduleLabel } from "@/lib/paymentSchedule";
 import { FileText, CheckCircle2, Shield, AlertCircle, ChevronDown, ChevronUp } from "lucide-react";
 
 const NAVY = "#1B2B4B";
@@ -89,7 +90,7 @@ export default function CustomBuildAgreementReview({ order, builder, onAgreement
           </button>
           {policyOpen && builder && (
             <div className="mt-2 space-y-2 text-xs text-stone-600 bg-stone-50 rounded-lg p-4 border border-stone-200">
-              {builder.payment_schedule && <p><span className="font-medium">Payment Schedule:</span> {builder.payment_schedule}</p>}
+              {builder.payment_schedule && <p><span className="font-medium">Payment Schedule:</span> {paymentScheduleLabel(builder.payment_schedule)}</p>}
               {builder.typical_build_time && <p><span className="font-medium">Typical Build Time:</span> {builder.typical_build_time}</p>}
               {builder.warranty_policy && <p><span className="font-medium">Warranty:</span> {builder.warranty_policy}</p>}
               {builder.return_policy && <p><span className="font-medium">Return Policy:</span> {builder.return_policy}</p>}

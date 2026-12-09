@@ -49,8 +49,9 @@ Deno.serve(async (req) => {
     );
     const isFirstCustomBuild = completedCustomOrders.length === 0;
 
-    // Create PolicySnapshot
-    const policySnapshot = await base44.asServiceRole.entities.PolicySnapshot.create({
+    // Reuse the policy snapshot from an earlier attempt on this order, if one exists
+    const existingPolicySnapshots = await base44.asServiceRole.entities.PolicySnapshot.filter({ order_id: order.id });
+    const policySnapshot = existingPolicySnapshots[0] || await base44.asServiceRole.entities.PolicySnapshot.create({
       order_id: order.id,
       builder_id: order.builder_id,
       snapshot_version: '1.0',
@@ -103,7 +104,7 @@ Deno.serve(async (req) => {
       order_type: 'custom',
       snapshot_version: '1.0',
       snapshotted_at: new Date().toISOString(),
-      listing_snapshot_json: order.items || [],
+      listing_snapshot_json: { items: Array.isArray(order.items) ? order.items : [] },
       specifications_snapshot_json: order.custom_build_specs || {},
       pricing_snapshot_json: {
         gross_amount: grossAmount,

@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { jsPDF } from 'npm:jspdf@4.0.0';
 import { escapeHtml } from '../../shared/guards.js';
+import { cleanPolicyText } from '../../shared/paymentSchedule.js';
 
 const APP_URL = "https://heavy-code-sync-hub.base44.app";
 
@@ -164,7 +165,7 @@ Deno.serve(async (req) => {
     // Policy Summary
     if (form.policy_deposit_summary || form.policy_return_summary || form.policy_warranty_summary) {
       addSection('Policy Summary');
-      if (form.policy_deposit_summary) addField('Deposit / Cancellation', form.policy_deposit_summary);
+      if (form.policy_deposit_summary) addField('Deposit / Cancellation', cleanPolicyText(form.policy_deposit_summary));
       if (form.policy_return_summary) addField('Return Policy', form.policy_return_summary);
       if (form.policy_warranty_summary) addField('Warranty', form.policy_warranty_summary);
     }
