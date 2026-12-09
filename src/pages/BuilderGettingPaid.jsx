@@ -173,6 +173,7 @@ export default function BuilderGettingPaid() {
               Once the buyer pays, ship the instrument and add tracking. Don't ship before the final payment is in.
             </li>
             <li>We verify the tracking and release your final payout within 24 hours.</li>
+            <li>Stripe sends it to your bank, usually within 2 business days.</li>
           </OL>
           <P>
             <Lead>Your first sale:</Lead> your deposit is still released right away. Only the final balance waits until
