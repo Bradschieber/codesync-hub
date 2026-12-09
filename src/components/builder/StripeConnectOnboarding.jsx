@@ -8,17 +8,35 @@ const NAVY = "#1B2B4B";
 
 // Stripe requirement keys, in the builder's words.
 const REQUIREMENT_LABELS = {
-  external_account: "Bank account for payouts",
-  "individual.verification.document": "Photo ID",
-  "individual.verification.additional_document": "A second ID document",
+  // Your name and identity
+  "individual.first_name": "Your name",
+  "individual.last_name": "Your name",
+  "individual.dob.day": "Date of birth",
+  "individual.dob.month": "Date of birth",
+  "individual.dob.year": "Date of birth",
   "individual.id_number": "Social Security number",
   "individual.ssn_last_4": "Social Security number",
-  "individual.dob.day": "Date of birth",
-  "individual.address.line1": "Your home address",
+  "individual.verification.document": "Photo ID",
+  "individual.verification.additional_document": "A second ID document",
+  // Contact details
+  "individual.email": "Your email",
   "individual.phone": "Your phone number",
+  "individual.address.line1": "Home address",
+  "individual.address.line2": "Home address",
+  "individual.address.city": "Home address",
+  "individual.address.state": "Home address",
+  "individual.address.postal_code": "Home address",
+  "individual.address.country": "Home address",
+  // Payouts
+  external_account: "Bank account for payouts",
+  external_accounts: "Bank account for payouts",
+  // Business
+  "business_profile.name": "Your business name",
   "business_profile.url": "Your website or business page",
   "business_profile.mcc": "Business category",
   "business_profile.product_description": "What you sell",
+  "business_profile.support_phone": "A support phone number",
+  // Terms
   "tos_acceptance.date": "Stripe terms acceptance",
   "tos_acceptance.ip": "Stripe terms acceptance",
 };
@@ -31,7 +49,7 @@ function labelFor(key) {
 
 function dueLabels(requirements) {
   if (!requirements) return [];
-  const keys = [...(requirements.past_due || []), ...(requirements.currently_due || [])];
+  const keys = [...(requirements.currently_due || []), ...(requirements.past_due || [])];
   return [...new Set(keys.map(labelFor))];
 }
 
@@ -100,6 +118,8 @@ export default function StripeConnectOnboarding({ profile, onStatusUpdate }) {
     setLoading(true);
     const response = await base44.functions.invoke("createStripeConnectOnboardingLink", {
       return_url: window.location.origin,
+      // Come back to this payments screen so the status check re-runs on arrival.
+      return_path: "/BuilderChecklistItem?item=payments&stripe_return=1",
     });
     window.location.href = response.data.url;
   }
@@ -123,12 +143,23 @@ export default function StripeConnectOnboarding({ profile, onStatusUpdate }) {
             </p>
           )}
 
-          {status === "in_progress" && due.length > 0 && (
+          {status === "in_progress" && (
             <div className="mb-3 px-3 py-2.5" style={{ backgroundColor: "rgba(255,255,255,0.75)", border: "1px solid rgba(155,27,48,0.2)" }}>
-              <p className="text-xs font-semibold mb-1" style={{ color: "#7A1526" }}>Stripe still needs:</p>
-              <ul className="text-xs space-y-0.5" style={{ color: "#5A5A5A" }}>
-                {due.slice(0, 6).map((label) => <li key={label}>- {label}</li>)}
-              </ul>
+              {due.length > 0 ? (
+                <>
+                  <p className="text-xs font-semibold mb-1" style={{ color: "#7A1526" }}>Stripe still needs:</p>
+                  <ul className="text-xs space-y-0.5" style={{ color: "#5A5A5A" }}>
+                    {due.slice(0, 6).map((label) => <li key={label}>- {label}</li>)}
+                  </ul>
+                  {due.length > 6 && (
+                    <p className="text-xs mt-1" style={{ color: "#9A9A9A" }}>and {due.length - 6} more</p>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs leading-relaxed" style={{ color: "#5A5A5A" }}>
+                  {syncing ? "Checking with Stripe..." : "Stripe didn't list anything specific yet. Continue setup to see what's left."}
+                </p>
+              )}
             </div>
           )}
 
@@ -138,9 +169,9 @@ export default function StripeConnectOnboarding({ profile, onStatusUpdate }) {
             </p>
           )}
 
-          {status === "connected" && profile?.stripe_account_id && (
-            <p className="text-xs" style={{ color: "#6B7280" }}>
-              Account ID: <span className="font-mono">{profile.stripe_account_id}</span>
+          {config.cta && (
+            <p className="text-xs leading-relaxed mb-3" style={{ color: "#5A5A5A" }}>
+              Stripe will ask for your details and bank account, then show a Review and submit page. You're done when you click Agree and submit and come back here.
             </p>
           )}
 

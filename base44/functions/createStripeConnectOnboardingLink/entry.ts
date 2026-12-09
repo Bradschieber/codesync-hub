@@ -8,8 +8,13 @@ Deno.serve(async (req) => {
 
   const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'), { apiVersion: '2023-10-16' });
 
-  const { return_url } = await req.json();
+  const { return_url, return_path } = await req.json().catch(() => ({}));
   const baseUrl = return_url || 'https://app.base44.com';
+  // Optional in-app path to land on after onboarding; defaults to the dashboard.
+  const returnPath = typeof return_path === 'string' && return_path.startsWith('/') && !return_path.startsWith('//')
+    ? return_path
+    : '/Dashboard?stripe_return=1';
+  const refreshPath = returnPath.replace('stripe_return=1', 'stripe_refresh=1');
 
   // Look up the builder's UserProfile (using service role to bypass user-level validation)
   const profiles = await base44.asServiceRole.entities.UserProfile.filter({ user_id: user.id });
@@ -61,8 +66,8 @@ Deno.serve(async (req) => {
   // Create account link for onboarding
   const accountLink = await stripe.accountLinks.create({
     account: stripeAccountId,
-    refresh_url: `${baseUrl}/Dashboard?stripe_refresh=1`,
-    return_url: `${baseUrl}/Dashboard?stripe_return=1`,
+    refresh_url: `${baseUrl}${refreshPath}`,
+    return_url: `${baseUrl}${returnPath}`,
     type: 'account_onboarding',
   });
 
