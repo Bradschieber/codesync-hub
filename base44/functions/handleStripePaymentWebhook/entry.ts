@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
+import { recomputePayoutStatus } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
@@ -25,6 +26,16 @@ Deno.serve(async (req) => {
       const orderId = paymentIntent.metadata?.order_id;
       if (!orderId) {
         console.log('No order_id in metadata, skipping');
+        return Response.json({ received: true });
+      }
+
+      // Custom build deposits and final balances belong to the custom build handler.
+      // Processing them here too wrote a second Payment row and a second transfer
+      // instruction for the same charge, which inflated the amount the builder was
+      // owed and let the same money be paid out twice.
+      const paymentType = paymentIntent.metadata?.payment_type;
+      if (paymentType && String(paymentType).startsWith('custom_build')) {
+        console.log('Custom build payment — handled by handleCustomBuildPaymentWebhook');
         return Response.json({ received: true });
       }
 
@@ -161,15 +172,21 @@ Deno.serve(async (req) => {
             actual_release_date: new Date().toISOString(),
           });
           // A deposit transfer does not complete the order.
-          await base44.asServiceRole.entities.Order.update(
-            ti.order_id,
-            ti.type === 'final_payout'
-              ? { payout_status: 'fully_released', final_payout_released: true }
-              : { deposit_payout_released: true }
-          );
+          const ordersForTi = await base44.asServiceRole.entities.Order.filter({ id: ti.order_id });
+          const orderForTi = ordersForTi[0];
+          if (orderForTi) {
+            const releasedFields = ti.type === 'final_payout'
+              ? { final_payout_released: true }
+              : { deposit_payout_released: true };
+            const payoutStatus = await recomputePayoutStatus(base44, { ...orderForTi, ...releasedFields }, ti.type);
+            await base44.asServiceRole.entities.Order.update(ti.order_id, {
+              ...releasedFields,
+              payout_status: payoutStatus,
+            });
+          }
 
-          // First-sale protection: mark builder as having completed their first payout
-          if (ti.builder_id) {
+          // First-sale protection ends with the final payout, never with a deposit.
+          if (ti.builder_id && ti.type === 'final_payout') {
             const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: ti.builder_id });
             if (builderProfiles.length && !builderProfiles[0].is_first_sale_completed) {
               await base44.asServiceRole.entities.UserProfile.update(ti.builder_id, {

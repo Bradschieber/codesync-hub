@@ -71,9 +71,12 @@ Deno.serve(async (req) => {
       const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: order.builder_id });
       const builder = builderProfiles[0] || {};
       const isFirstSale = !builder.is_first_sale_completed;
-      // Deposit release still requires admin approval on first sale (regardless of stock/custom)
+      // The first-sale protection holds the FINAL balance until delivery — never the
+      // deposit, which funds materials and must reach the builder so work can start.
+      // On a first sale the admin's deposit approval releases it; afterwards it is
+      // payable as soon as it is paid.
       const newStatus = isFirstSale ? 'deposit_paid_pending_admin_release' : 'build_authorized';
-      const newPayoutStatus = isFirstSale ? 'held_first_custom_deposit' : 'awaiting_release';
+      const newPayoutStatus = 'awaiting_release';
       const tiStatus = isFirstSale ? 'pending_admin_approval' : 'ready_for_transfer';
 
       await base44.asServiceRole.entities.Order.update(order.id, {
@@ -118,18 +121,6 @@ Deno.serve(async (req) => {
         transfer_amount_net: builderNet,
         status: tiStatus,
       });
-
-      if (isFirstSale) {
-        await base44.asServiceRole.entities.PayoutHold.create({
-          transfer_instruction_id: transferInstruction.id,
-          order_id: order.id,
-          builder_id: order.builder_id,
-          amount_held: builderNet,
-          reason: 'first_custom_deposit_hold',
-          status: 'active',
-          hold_start_date: new Date().toISOString(),
-        });
-      }
 
       await base44.asServiceRole.entities.AuditLog.create({
         event_type: 'CUSTOM_BUILD_DEPOSIT_PAID',

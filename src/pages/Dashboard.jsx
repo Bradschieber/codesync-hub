@@ -12,6 +12,37 @@ import { hasSpecOptions } from "@/lib/customBuildSpecs";
 
 const NAVY = "#1B2B4B";
 
+const REQUEST_STATUS_LABELS = {
+  pending: "Pending",
+  in_discussion: "In Discussion",
+  order_form_sent: "Order Form Sent",
+  order_form_declined_by_buyer: "Form Declined",
+  declined_by_builder: "Declined",
+  converted_to_order: "Converted to Order",
+  accepted: "Accepted",
+  reviewed: "Reviewed",
+  quoted: "Quoted",
+  declined: "Declined",
+  completed: "Completed",
+};
+
+// What has actually been paid on an order, in plain words
+function paymentLabel(order) {
+  if (order.order_type !== "custom") {
+    if (order.current_status === "cancelled" || order.status === "cancelled") return "Cancelled";
+    if (order.current_status === "pending_payment") return "Awaiting payment";
+    return "Paid";
+  }
+  if (order.final_payment_paid) return "Paid in full";
+  if (order.payment_stage === "awaiting_final_payment") return "Final payment due";
+  if (order.deposit_amount_paid > 0) return "Deposit paid";
+  return "Awaiting deposit";
+}
+
+function paidToDate(order) {
+  return (Number(order.deposit_amount_paid) || 0) + (Number(order.final_balance_amount_paid) || 0);
+}
+
 export default function Dashboard() {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -350,7 +381,9 @@ export default function Dashboard() {
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-sm" style={{ color: "#1A1A1A" }}>{r.customer_name}</p>
                       <p className="text-xs truncate" style={{ color: "#7A7A7A" }}>{r.description}</p>
-                      <span className="text-xs font-semibold mt-1 inline-block uppercase tracking-wide" style={{ color: r.status === "pending" ? NAVY : r.status === "accepted" ? "#27AE60" : "#888888" }}>{r.status}</span>
+                      <span className="text-xs font-semibold mt-1 inline-block uppercase tracking-wide" style={{ color: r.status === "pending" ? NAVY : ["accepted", "converted_to_order", "completed"].includes(r.status) ? "#27AE60" : "#888888" }}>
+                        {REQUEST_STATUS_LABELS[r.status] || r.status?.replace(/_/g, " ")}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -382,8 +415,14 @@ export default function Dashboard() {
                         <p className="text-xs" style={{ color: "#7A7A7A" }}>{order.buyer_email} · {myItems.length} item{myItems.length !== 1 ? "s" : ""}</p>
                       </div>
                       <div className="text-right">
-                        <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: order.status === "paid" ? "#27AE60" : order.status === "pending" ? NAVY : "#888888" }}>{order.status}</span>
-                        <p className="font-bold text-sm" style={{ color: NAVY }}>${myTotal.toLocaleString()}</p>
+                        <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: ["Paid", "Paid in full"].includes(paymentLabel(order)) ? "#27AE60" : NAVY }}>
+                          {paymentLabel(order)}
+                        </span>
+                        <p className="font-bold text-sm" style={{ color: NAVY }}>
+                          {order.order_type === "custom"
+                            ? `$${paidToDate(order).toLocaleString()} of $${(order.total_amount || 0).toLocaleString()}`
+                            : `$${myTotal.toLocaleString()}`}
+                        </p>
                       </div>
                     </div>
                   );

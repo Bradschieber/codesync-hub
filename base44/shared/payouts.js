@@ -45,8 +45,25 @@ export class PayoutError extends Error {
  */
 export async function builderOwedForOrder(base44, order) {
   const payments = await base44.asServiceRole.entities.Payment.filter({ order_id: order.id, status: 'succeeded' });
-  if (payments.length) {
-    return round2(payments.reduce((sum, p) => sum + (Number(p.net_for_builder) || 0), 0));
+  // One charge can leave more than one Payment row behind (an old webhook overlap
+  // wrote a second row for the same payment intent). Count each payment intent once,
+  // and on custom orders ignore stock 'full_purchase' rows entirely, so the owed
+  // total can never inflate and let the same money be paid out twice.
+  const seen = new Set();
+  let counted = 0;
+  let owedFromPayments = 0;
+  for (const p of payments) {
+    // Drop the stock artifact first: it shares its payment intent with the real
+    // deposit row, so skipping it after de-duplicating would discard the deposit too.
+    if (order.order_type === 'custom' && p.type === 'full_purchase') continue;
+    const key = p.stripe_payment_intent_id || p.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    counted += 1;
+    owedFromPayments += Number(p.net_for_builder) || 0;
+  }
+  if (counted > 0) {
+    return round2(owedFromPayments);
   }
   if (order.builder_net_payout_expected !== undefined && order.builder_net_payout_expected !== null) {
     return round2(order.builder_net_payout_expected);
@@ -111,6 +128,25 @@ export async function assertPayoutAllowed(base44, order, ti) {
 }
 
 /**
+ * The order's payout status after a transfer lands. A custom order is only
+ * 'fully_released' when nothing is still owed: the deposit share and the final
+ * share must both have gone out. While any instruction is still open the order is
+ * 'partially_released', so a deposit paid early never reads as a finished payout.
+ */
+export async function recomputePayoutStatus(base44, order, paidType) {
+  const all = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
+  const open = all.filter(t => OPEN_TI_STATUSES.includes(t.status) && !wasPaid(t));
+  if (open.length > 0) return 'partially_released';
+
+  const finalPaid =
+    paidType === 'final_payout' ||
+    order.final_payout_released === true ||
+    all.some(t => t.type === 'final_payout' && wasPaid(t));
+
+  return finalPaid ? 'fully_released' : 'partially_released';
+}
+
+/**
  * Sends one transfer to the builder and records it. Both the admin payout release
  * and the direct instruction processor use this, so the two can never diverge.
  */
@@ -162,17 +198,21 @@ export async function executeTransfer({ base44, stripe, order, ti, user }) {
     actual_release_date: new Date().toISOString(),
   });
 
-  // Only the final payout completes the order. Paying a deposit must never mark
-  // the order as fully released.
-  await base44.asServiceRole.entities.Order.update(
-    order.id,
-    ti.type === 'final_payout'
-      ? { payout_status: 'fully_released', final_payout_released: true }
-      : { deposit_payout_released: true }
-  );
+  // A deposit never completes the order: the status is derived from what is still
+  // open, so 'fully_released' means every share actually went out.
+  const releasedFields = ti.type === 'final_payout'
+    ? { final_payout_released: true }
+    : { deposit_payout_released: true };
+  const payoutStatus = await recomputePayoutStatus(base44, { ...order, ...releasedFields }, ti.type);
+  await base44.asServiceRole.entities.Order.update(order.id, {
+    ...releasedFields,
+    payout_status: payoutStatus,
+  });
 
-  // First-sale protection: mark the builder as having completed their first payout
-  if (ti.builder_id) {
+  // First-sale protection ends with the final payout only. A deposit released early
+  // must never clear the builder's first-sale flag, or the final balance would ship
+  // without the delivery hold.
+  if (ti.builder_id && ti.type === 'final_payout') {
     const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: ti.builder_id });
     if (builderProfiles.length && !builderProfiles[0].is_first_sale_completed) {
       await base44.asServiceRole.entities.UserProfile.update(ti.builder_id, {

@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
-import { OPEN_TI_STATUSES, PayoutError, assertPayoutAllowed, executeTransfer, wasPaid } from '../../shared/payouts.js';
+import { PayoutError, assertPayoutAllowed, executeTransfer, recomputePayoutStatus, wasPaid } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
@@ -17,10 +17,6 @@ Deno.serve(async (req) => {
     const orders = await base44.asServiceRole.entities.Order.filter({ id: orderId });
     if (!orders.length) return Response.json({ error: 'Order not found' }, { status: 404 });
     const order = orders[0];
-
-    if (!['awaiting_release', 'held_first_sale'].includes(order.payout_status)) {
-      return Response.json({ error: `Order payout status must be awaiting_release or held_first_sale, current: ${order.payout_status}` }, { status: 400 });
-    }
 
     // Fetch builder profile — try by id, then user_id
     let builderProfile = null;
@@ -58,52 +54,27 @@ Deno.serve(async (req) => {
       }, { status: 400 });
     }
 
-    // Release rules: a builder's first transaction is held until delivery is
-    // confirmed for the supplied tracking number. From the second transaction on,
-    // a verified tracking number is enough to release the payout.
-    const isFirstTransaction = order.is_first_transaction ?? !builderProfile.is_first_sale_completed;
-
-    if (isFirstTransaction && !order.delivery_confirmed) {
-      return Response.json({ error: 'Delivery must be confirmed before releasing the builder\'s first payout' }, { status: 400 });
-    }
-
-    if (!isFirstTransaction && !order.tracking_verified) {
-      return Response.json({ error: 'A verified tracking number is required before releasing payout' }, { status: 400 });
-    }
-
-    // The only thing left to pay is the outstanding final payout. Its net was
-    // calculated when the payment was recorded — it is never recomputed from the
-    // order total, and a deposit that already went out is never touched.
+    // Everything that is ready goes out: the deposit share first, then the final
+    // balance. Readiness carries the gates — a first-sale deposit becomes ready when
+    // the admin approves it, and a first-sale final becomes ready only once delivery
+    // is confirmed — so a held deposit is never skipped and never paid twice.
     const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
-    const outstanding = tiList
-      .filter(t => t.type === 'final_payout' && OPEN_TI_STATUSES.includes(t.status) && !wasPaid(t))
-      .sort((a, b) => new Date(a.created_date) - new Date(b.created_date))[0];
+    const ready = tiList
+      .filter(t => t.status === 'ready_for_transfer' && !wasPaid(t))
+      .sort((a, b) => {
+        const rank = t => (t.type === 'deposit_release' ? 0 : 1);
+        const byRank = rank(a) - rank(b);
+        return byRank !== 0 ? byRank : new Date(a.created_date) - new Date(b.created_date);
+      });
 
-    if (!outstanding) {
+    if (!ready.length) {
       return Response.json({
-        error: 'There is no outstanding final payout for this order — the builder has already been paid everything owed.',
+        error: 'Nothing is ready to release on this order — no deposit or final payout is waiting to be transferred.',
         error_code: 'nothing_outstanding',
       }, { status: 400 });
     }
 
-    try {
-      await assertPayoutAllowed(base44, order, outstanding);
-    } catch (guardError) {
-      if (guardError instanceof PayoutError) {
-        return Response.json({ error: guardError.message, error_code: guardError.code }, { status: 400 });
-      }
-      throw guardError;
-    }
-
-    const destination = outstanding.stripe_account_id_destination || builderProfile.stripe_account_id;
-    await base44.asServiceRole.entities.TransferInstruction.update(outstanding.id, {
-      status: 'ready_for_transfer',
-      stripe_account_id_destination: destination,
-      admin_notes: adminNotes,
-      admin_user_id: user.id,
-    });
-
-    // Resolve any active holds
+    // Resolve any active holds on the instructions being paid
     const holds = await base44.asServiceRole.entities.PayoutHold.filter({ order_id: order.id, status: 'active' });
     for (const hold of holds) {
       await base44.asServiceRole.entities.PayoutHold.update(hold.id, {
@@ -115,64 +86,93 @@ Deno.serve(async (req) => {
       });
     }
 
-    // If this is a test order with no real Stripe charge, skip the actual transfer
-    if (!order.stripe_charge_id) {
-      await base44.asServiceRole.entities.TransferInstruction.update(outstanding.id, {
-        status: 'succeeded',
-        actual_release_date: new Date().toISOString(),
-        admin_notes: `Manual release (no real Stripe charge on order): ${adminNotes || ''}`,
-      });
-      await base44.asServiceRole.entities.Order.update(order.id, {
-        payout_status: 'fully_released',
-        final_payout_released: true,
+    const transferred = [];
+
+    for (const ti of ready) {
+      try {
+        await assertPayoutAllowed(base44, order, ti);
+      } catch (guardError) {
+        if (guardError instanceof PayoutError) {
+          if (!transferred.length) {
+            return Response.json({ error: guardError.message, error_code: guardError.code }, { status: 400 });
+          }
+          break;
+        }
+        throw guardError;
+      }
+
+      const destination = ti.stripe_account_id_destination || builderProfile.stripe_account_id;
+      await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+        status: 'ready_for_transfer',
         stripe_account_id_destination: destination,
+        admin_notes: adminNotes,
+        admin_user_id: user.id,
       });
 
-      if (!builderProfile.is_first_sale_completed) {
-        await base44.asServiceRole.entities.UserProfile.update(builderProfile.id, {
-          is_first_sale_completed: true,
-          last_successful_sale_date: new Date().toISOString().split('T')[0],
+      // A test order with no real Stripe charge is recorded without moving money
+      if (!order.stripe_charge_id) {
+        await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
+          status: 'succeeded',
+          actual_release_date: new Date().toISOString(),
+          admin_notes: `Manual release (no real Stripe charge on order): ${adminNotes || ''}`,
         });
+        const releasedFields = ti.type === 'final_payout'
+          ? { final_payout_released: true }
+          : { deposit_payout_released: true };
+        const payoutStatus = await recomputePayoutStatus(base44, { ...order, ...releasedFields }, ti.type);
+        await base44.asServiceRole.entities.Order.update(order.id, {
+          ...releasedFields,
+          payout_status: payoutStatus,
+        });
+        await base44.asServiceRole.entities.AuditLog.create({
+          event_type: 'PAYOUT_RELEASED',
+          entity_type: 'Order',
+          entity_id: order.id,
+          order_id: order.id,
+          actor_user_id: user.id,
+          actor_role: 'admin',
+          details_json: {
+            amount: ti.transfer_amount_net,
+            transfer_instruction_id: ti.id,
+            transfer_type: ti.type,
+            skip_stripe: true,
+            reason: 'no_real_charge',
+            admin_notes: adminNotes,
+          },
+        });
+        transferred.push({ type: ti.type, amount: ti.transfer_amount_net, manual: true });
+        continue;
       }
 
-      await base44.asServiceRole.entities.AuditLog.create({
-        event_type: 'PAYOUT_RELEASED',
-        entity_type: 'Order',
-        entity_id: order.id,
-        order_id: order.id,
-        actor_user_id: user.id,
-        actor_role: 'admin',
-        details_json: {
-          amount: outstanding.transfer_amount_net,
-          transfer_instruction_id: outstanding.id,
-          skip_stripe: true,
-          reason: 'no_real_charge',
-          admin_notes: adminNotes,
-        },
-      });
-
-      return Response.json({
-        success: true,
-        message: 'Payout released (manual — no Stripe transfer, no real charge on order).',
-        amount: outstanding.transfer_amount_net,
-      });
-    }
-
-    try {
-      const result = await executeTransfer({
-        base44,
-        stripe,
-        order,
-        ti: { ...outstanding, status: 'ready_for_transfer', stripe_account_id_destination: destination },
-        user,
-      });
-      return Response.json({ success: true, ...result });
-    } catch (transferError) {
-      if (transferError instanceof PayoutError) {
-        return Response.json({ error: transferError.message, error_code: transferError.code }, { status: 400 });
+      try {
+        const result = await executeTransfer({
+          base44,
+          stripe,
+          order,
+          ti: { ...ti, status: 'ready_for_transfer', stripe_account_id_destination: destination },
+          user,
+        });
+        transferred.push(result);
+      } catch (transferError) {
+        if (transferError instanceof PayoutError) {
+          if (!transferred.length) {
+            return Response.json({ error: transferError.message, error_code: transferError.code }, { status: 400 });
+          }
+          break;
+        }
+        throw transferError;
       }
-      throw transferError;
     }
+
+    const total = transferred.reduce((sum, t) => sum + (Number(t.amountTransferred ?? t.amount) || 0), 0);
+    return Response.json({
+      success: true,
+      message: transferred.length === 1
+        ? `Payout released — $${total.toFixed(2)} sent to the builder.`
+        : `Payout released — $${total.toFixed(2)} sent to the builder across ${transferred.length} transfers.`,
+      transfers: transferred,
+      amount: total,
+    });
 
   } catch (error) {
     console.error('releasePayout error:', error);

@@ -1,17 +1,18 @@
-import { DollarSign, Shield, Info } from "lucide-react";
+import { DollarSign, Shield, CheckCircle2 } from "lucide-react";
 
 const NAVY = "#1B2B4B";
 
 const PAYOUT_STATUS_CONFIG = {
-  pending:                { label: "Pending",                  color: "#6B7280", bg: "#F9FAFB" },
-  held_first_sale:        { label: "Held - First Sale",        color: "#7A1526", bg: "#F9E5E8" },
+  pending:                 { label: "Pending",                   color: "#6B7280", bg: "#F9FAFB" },
+  held_first_sale:         { label: "Held - First Sale",         color: "#7A1526", bg: "#F9E5E8" },
+  held_first_custom_deposit: { label: "Deposit Awaiting Approval", color: "#7A1526", bg: "#F9E5E8" },
   held_tracking_unverified:{ label: "Held - Tracking Unverified", color: "#1E40AF", bg: "#DBEAFE" },
-  held_dispute:           { label: "Held - Dispute",          color: "#991B1B", bg: "#FEE2E2" },
-  held_admin:             { label: "Held - Admin",            color: "#374151", bg: "#F3F4F6" },
-  awaiting_release:       { label: "Awaiting Release",        color: "#065F46", bg: "#D1FAE5" },
-  partially_released:     { label: "Partially Released",      color: "#166534", bg: "#DCFCE7" },
-  fully_released:         { label: "Paid Out",                color: "#166534", bg: "#DCFCE7" },
-  payout_failed:          { label: "Payout Failed",           color: "#991B1B", bg: "#FEE2E2" },
+  held_dispute:            { label: "Held - Dispute",            color: "#991B1B", bg: "#FEE2E2" },
+  held_admin:              { label: "Held - Admin",              color: "#374151", bg: "#F3F4F6" },
+  awaiting_release:        { label: "Awaiting Release",          color: "#065F46", bg: "#D1FAE5" },
+  partially_released:      { label: "Partially Released",        color: "#7A4A10", bg: "#FDF3E3" },
+  fully_released:          { label: "Paid Out",                  color: "#166534", bg: "#DCFCE7" },
+  payout_failed:           { label: "Payout Failed",             color: "#991B1B", bg: "#FEE2E2" },
 };
 
 function StatusBadge({ status }) {
@@ -24,11 +25,68 @@ function StatusBadge({ status }) {
   );
 }
 
-export default function PayoutBreakdown({ order, showAdminDetail = false }) {
+function money(value) {
+  return `$${(Number(value) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** Whether the deposit or final share has actually been transferred for this order. */
+function transferState(instructions, type) {
+  const list = (instructions || []).filter(ti => ti.type === type);
+  const paid = list.find(ti => ti.status === "succeeded" || ti.stripe_transfer_id || ti.actual_release_date);
+  if (paid) return { done: true, label: "Transferred", transferId: paid.stripe_transfer_id || null };
+  const ready = list.find(ti => ti.status === "ready_for_transfer");
+  if (ready) return { done: false, label: "Ready to transfer", transferId: null };
+  const cancelled = list.length > 0 && list.every(ti => ti.status === "cancelled");
+  return { done: false, label: cancelled ? "Not payable" : "Not transferred yet", transferId: null };
+}
+
+function PartLine({ title, gross, platformFee, stripeFee, net, state }) {
+  return (
+    <div className="rounded-lg border border-stone-200 p-3 space-y-1">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-stone-800">{title}</p>
+        <p className="text-sm font-semibold text-stone-700">{money(gross)}</p>
+      </div>
+      <div className="flex justify-between text-xs text-stone-500">
+        <span>Stringed Collective Fee (5%)</span>
+        <span>−{money(platformFee)}</span>
+      </div>
+      <div className="flex justify-between text-xs text-stone-500">
+        <span>Stripe Processing Fee</span>
+        <span>{stripeFee === null || stripeFee === undefined ? "—" : `−${money(stripeFee)}`}</span>
+      </div>
+      <div className="flex justify-between text-xs font-semibold text-stone-700 pt-1 border-t border-stone-100">
+        <span>Builder Net</span>
+        <span style={{ color: NAVY }}>{money(net)}</span>
+      </div>
+      <div className="flex items-center gap-1.5 pt-1">
+        {state.done
+          ? <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
+          : <span className="w-3.5 h-3.5 rounded-full border-2 border-stone-300 flex-shrink-0" />}
+        <span className={`text-xs font-medium ${state.done ? "text-green-700" : "text-stone-500"}`}>
+          {state.label}
+        </span>
+        {state.transferId && <span className="text-xs font-mono text-stone-400 truncate">{state.transferId}</span>}
+      </div>
+    </div>
+  );
+}
+
+export default function PayoutBreakdown({ order, showAdminDetail = false, instructions = null }) {
+  const isCustom = order.order_type === "custom";
   const gross = order.total_gross_amount || order.total_amount || 0;
   const platformFee = order.platform_fee_amount || (gross * 0.05);
   const stripeFee = order.stripe_fee_amount || order.stripe_fee_estimated || null;
   const builderNet = order.builder_net_payout_expected || (gross - platformFee - (stripeFee || 0));
+
+  const depositGross = order.deposit_amount_paid || order.deposit_amount || 0;
+  const finalGross = order.final_balance_amount_paid || order.final_balance_amount || 0;
+  const depositNet = order.deposit_builder_net ?? depositGross * 0.95;
+  const finalNet = order.final_balance_builder_net ?? finalGross * 0.95;
+  const totalNet = depositNet + finalNet;
+  const depositState = transferState(instructions, "deposit_release");
+  const finalState = transferState(instructions, "final_payout");
+  const transferredSoFar = (depositState.done ? depositNet : 0) + (finalState.done ? finalNet : 0);
 
   return (
     <div className="border border-stone-200 rounded-xl p-4 space-y-3">
@@ -39,27 +97,61 @@ export default function PayoutBreakdown({ order, showAdminDetail = false }) {
         <StatusBadge status={order.payout_status || "pending"} />
       </div>
 
-      <div className="space-y-1.5 text-sm">
-        <div className="flex justify-between text-stone-700">
-          <span>Gross Sale Amount</span>
-          <span className="font-medium">${gross.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+      {isCustom ? (
+        <>
+          <div className="space-y-2">
+            <PartLine
+              title="Deposit"
+              gross={depositGross}
+              platformFee={order.deposit_platform_fee_amount ?? depositGross * 0.05}
+              stripeFee={order.deposit_stripe_fee_amount ?? null}
+              net={depositNet}
+              state={depositState}
+            />
+            <PartLine
+              title="Final balance"
+              gross={finalGross}
+              platformFee={order.final_balance_platform_fee_amount ?? finalGross * 0.05}
+              stripeFee={order.final_balance_stripe_fee_amount ?? null}
+              net={finalNet}
+              state={finalState}
+            />
+          </div>
+
+          <div className="space-y-1.5 text-sm pt-2 border-t border-stone-200">
+            <div className="flex justify-between font-bold text-stone-800">
+              <span>Total to builder</span>
+              <span style={{ color: NAVY }}>{money(totalNet)}</span>
+            </div>
+            <div className="flex justify-between text-stone-600">
+              <span>Transferred so far</span>
+              <span className="font-semibold">{money(transferredSoFar)} of {money(totalNet)}</span>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="space-y-1.5 text-sm">
+          <div className="flex justify-between text-stone-700">
+            <span>Gross Sale Amount</span>
+            <span className="font-medium">{money(gross)}</span>
+          </div>
+          <div className="flex justify-between text-stone-500">
+            <span>Stringed Collective Fee (5%)</span>
+            <span>−{money(platformFee)}</span>
+          </div>
+          <div className="flex justify-between text-stone-500">
+            <span className="flex items-center gap-1">
+              Stripe Processing Fee
+              {!stripeFee && <span className="text-xs text-stone-400">(est.)</span>}
+            </span>
+            <span>−{money(stripeFee || gross * 0.029 + 0.30)}</span>
+          </div>
+          <div className="flex justify-between font-bold text-stone-800 pt-1.5 border-t border-stone-200">
+            <span>Builder Net Payout</span>
+            <span style={{ color: NAVY }}>{money(builderNet)}</span>
+          </div>
         </div>
-        <div className="flex justify-between text-stone-500">
-          <span>Stringed Collective Fee (5%)</span>
-          <span>−${platformFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-        </div>
-        <div className="flex justify-between text-stone-500">
-          <span className="flex items-center gap-1">
-            Stripe Processing Fee
-            {!stripeFee && <span className="text-xs text-stone-400">(est.)</span>}
-          </span>
-          <span>−${(stripeFee || gross * 0.029 + 0.30).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-        </div>
-        <div className="flex justify-between font-bold text-stone-800 pt-1.5 border-t border-stone-200">
-          <span>Builder Net Payout</span>
-          <span style={{ color: NAVY }}>${builderNet.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-        </div>
-      </div>
+      )}
 
       {order.is_first_transaction && (
         <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200">
@@ -67,7 +159,9 @@ export default function PayoutBreakdown({ order, showAdminDetail = false }) {
           <div>
             <p className="text-xs font-semibold text-amber-800">First Sale Protection Active</p>
             <p className="text-xs text-amber-700 mt-0.5">
-              Payout is held until delivery is confirmed by the buyer or admin. This protects all parties on your first transaction.
+              {isCustom
+                ? "The final balance is held until delivery is confirmed by the buyer or admin. Deposits are not held - they reach the builder as soon as they are approved."
+                : "Payout is held until delivery is confirmed by the buyer or admin. This protects all parties on your first transaction."}
             </p>
           </div>
         </div>

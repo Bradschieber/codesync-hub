@@ -1,4 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import Stripe from 'npm:stripe@14.21.0';
+import { PayoutError, assertPayoutAllowed, executeTransfer, recomputePayoutStatus } from '../../shared/payouts.js';
+
+const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
 Deno.serve(async (req) => {
   try {
@@ -46,29 +50,19 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, message: 'Deposit release held. Order remains pending admin approval.' });
     }
 
-    // Approved — authorize build to begin
+    // Approved — authorize the build and release the deposit to the builder.
+    // The deposit is never held by the first-sale protection: it funds materials.
     await base44.asServiceRole.entities.Order.update(order.id, {
       current_status: 'build_authorized',
-      deposit_payout_released: false, // actual Stripe transfer still pending
       payout_status: 'awaiting_release',
     });
 
-    // Move TransferInstruction to ready_for_transfer
     const tiList = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
-    let depositTI = null;
-    for (const ti of tiList) {
-      if (ti.status === 'pending_admin_approval') {
-        await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
-          status: 'ready_for_transfer',
-          admin_notes: adminNotes,
-          admin_user_id: user.id,
-          expected_release_date: new Date().toISOString(),
-        });
-        depositTI = ti;
-      }
-    }
+    const depositTI = tiList
+      .filter(ti => ti.type === 'deposit_release' && ti.status === 'pending_admin_approval')
+      .sort((a, b) => new Date(a.created_date) - new Date(b.created_date))[0] || null;
 
-    // Resolve any first-custom-deposit hold
+    // Clear any legacy first-sale deposit hold left on older orders
     const holds = await base44.asServiceRole.entities.PayoutHold.filter({ order_id: order.id, status: 'active' });
     for (const hold of holds) {
       if (hold.reason === 'first_custom_deposit_hold') {
@@ -82,6 +76,59 @@ Deno.serve(async (req) => {
       }
     }
 
+    let transferResult = null;
+    let transferProblem = null;
+
+    if (depositTI) {
+      const destination = depositTI.stripe_account_id_destination || order.stripe_account_id_destination;
+      await base44.asServiceRole.entities.TransferInstruction.update(depositTI.id, {
+        status: 'ready_for_transfer',
+        stripe_account_id_destination: destination,
+        admin_notes: adminNotes,
+        admin_user_id: user.id,
+        expected_release_date: new Date().toISOString(),
+      });
+
+      if (!order.stripe_charge_id) {
+        // No real Stripe charge on this order — record the release without moving money.
+        await base44.asServiceRole.entities.TransferInstruction.update(depositTI.id, {
+          status: 'succeeded',
+          actual_release_date: new Date().toISOString(),
+          admin_notes: `Manual deposit release (no real Stripe charge on order): ${adminNotes || ''}`,
+        });
+        const payoutStatus = await recomputePayoutStatus(
+          base44,
+          { ...order, deposit_payout_released: true },
+          'deposit_release'
+        );
+        await base44.asServiceRole.entities.Order.update(order.id, {
+          deposit_payout_released: true,
+          payout_status: payoutStatus,
+        });
+        transferResult = { amountTransferred: depositTI.transfer_amount_net, manual: true };
+      } else {
+        const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: order.builder_id });
+        const builder = builderProfiles[0] || {};
+        if (builder.stripe_account_id && builder.stripe_payouts_enabled) {
+          try {
+            await assertPayoutAllowed(base44, order, { ...depositTI, status: 'ready_for_transfer' });
+            transferResult = await executeTransfer({
+              base44,
+              stripe,
+              order,
+              ti: { ...depositTI, status: 'ready_for_transfer', stripe_account_id_destination: destination },
+              user,
+            });
+          } catch (err) {
+            transferProblem = err.message;
+            console.error('Deposit transfer failed:', err.message);
+          }
+        } else {
+          transferProblem = 'the builder\'s Stripe account is not ready for payouts yet, so the deposit is queued and can be released once it is.';
+        }
+      }
+    }
+
     await base44.asServiceRole.entities.AuditLog.create({
       event_type: 'DEPOSIT_RELEASE_APPROVED',
       entity_type: 'Order',
@@ -92,6 +139,9 @@ Deno.serve(async (req) => {
       details_json: {
         admin_notes: adminNotes,
         transfer_instruction_id: depositTI?.id,
+        amount: depositTI?.transfer_amount_net,
+        stripe_transfer_id: transferResult?.stripeTransferId,
+        transfer_problem: transferProblem,
       },
     });
 
@@ -101,9 +151,18 @@ Deno.serve(async (req) => {
       orderId: order.id,
     }).catch(e => console.error('Notification error:', e.message));
 
+    const amountLabel = depositTI ? `$${Number(depositTI.transfer_amount_net).toFixed(2)}` : null;
+    const message = transferResult
+      ? `Deposit release approved — ${amountLabel} sent to the builder. Build is now authorized.`
+      : transferProblem
+      ? `Deposit release approved and the build is authorized, but the deposit has not been transferred: ${transferProblem}`
+      : 'Deposit release approved. Build is now authorized. No deposit transfer was outstanding.';
+
     return Response.json({
       success: true,
-      message: 'Deposit release approved. Build is now authorized. Transfer instruction is ready for processing.',
+      message,
+      amount: depositTI?.transfer_amount_net,
+      transferred: !!transferResult,
     });
 
   } catch (error) {

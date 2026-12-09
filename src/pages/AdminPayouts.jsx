@@ -27,14 +27,34 @@ const CURRENT_STATUS_LABELS = {
 };
 
 const PAYOUT_STATUS_CONFIG = {
-  pending:                  { label: "Pending",            color: "#6B7280", bg: "#F9FAFB" },
-  held_first_sale:          { label: "Held - 1st Sale",    color: "#7A1526", bg: "#F9E5E8" },
-  held_tracking_unverified: { label: "Held - Tracking",   color: "#1E40AF", bg: "#DBEAFE" },
-  held_dispute:             { label: "Held - Dispute",     color: "#991B1B", bg: "#FEE2E2" },
-  held_admin:               { label: "Held - Admin",       color: "#374151", bg: "#F3F4F6" },
-  awaiting_release:         { label: "Awaiting Release",   color: "#065F46", bg: "#D1FAE5" },
-  fully_released:           { label: "Paid Out",           color: "#166534", bg: "#DCFCE7" },
-  payout_failed:            { label: "Payout Failed",      color: "#991B1B", bg: "#FEE2E2" },
+  pending:                  { label: "Pending",              color: "#6B7280", bg: "#F9FAFB" },
+  held_first_sale:          { label: "Held - 1st Sale",      color: "#7A1526", bg: "#F9E5E8" },
+  held_first_custom_deposit:{ label: "Deposit Awaiting Approval", color: "#7A1526", bg: "#F9E5E8" },
+  held_tracking_unverified: { label: "Held - Tracking",      color: "#1E40AF", bg: "#DBEAFE" },
+  held_dispute:             { label: "Held - Dispute",       color: "#991B1B", bg: "#FEE2E2" },
+  held_admin:               { label: "Held - Admin",         color: "#374151", bg: "#F3F4F6" },
+  awaiting_release:         { label: "Awaiting Release",     color: "#065F46", bg: "#D1FAE5" },
+  partially_released:       { label: "Partially Released",   color: "#7A4A10", bg: "#FDF3E3" },
+  fully_released:           { label: "Paid Out",             color: "#166534", bg: "#DCFCE7" },
+  payout_failed:            { label: "Payout Failed",        color: "#991B1B", bg: "#FEE2E2" },
+};
+
+const TI_TYPE_LABELS = {
+  deposit_release: "Deposit",
+  final_payout: "Final balance",
+  refund_adjustment: "Refund adjustment",
+};
+
+const TI_STATUS_LABELS = {
+  created: "Created",
+  pending_admin_approval: "Awaiting your approval",
+  admin_approved: "Approved",
+  pending_hold_resolution: "Held pending delivery",
+  ready_for_transfer: "Ready to transfer",
+  transfer_initiated: "Transfer in flight",
+  succeeded: "Transferred",
+  failed: "Failed",
+  cancelled: "Cancelled",
 };
 
 function PayoutBadge({ status }) {
@@ -65,7 +85,11 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
-  const relevantTI = transferInstructions.find(ti => ti.order_id === order.id);
+  const orderTIs = transferInstructions
+    .filter(ti => ti.order_id === order.id)
+    .sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+  const readyTIs = orderTIs.filter(ti => ti.status === "ready_for_transfer");
+  const readyTotal = readyTIs.reduce((sum, ti) => sum + (Number(ti.transfer_amount_net) || 0), 0);
   const builderProfile = builderProfiles.find(p => p.id === order.builder_id || p.user_id === order.builder_id);
 
   async function invokeAction(fn, payload, successMsg) {
@@ -87,7 +111,7 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
 
   const canVerifyShipment = order.current_status === "tracking_submitted";
   const canConfirmDelivery = ["shipment_verified", "shipped"].includes(order.current_status) && !order.delivery_confirmed;
-  const canProcessPayout = relevantTI?.status === "ready_for_transfer";
+  const canProcessPayout = readyTIs.length > 0;
 
   // Release payout: a builder's first transaction is held until delivery is
   // confirmed; from the second on, a verified tracking number is enough.
@@ -156,26 +180,25 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
         <div className="border-t px-5 pb-5 pt-4 space-y-5" style={{ borderColor: "#F3F2EF" }}>
 
           {/* Payout Breakdown */}
-          <PayoutBreakdown order={order} showAdminDetail={true} />
+          <PayoutBreakdown order={order} showAdminDetail={true} instructions={orderTIs} />
 
-          {/* Transfer Instruction Status */}
-          {relevantTI && (
-            <div className="border border-stone-200 rounded-xl p-4 text-sm space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2">Transfer Instruction</p>
-              <div className="flex justify-between text-stone-600">
-                <span>Status</span>
-                <span className="font-medium capitalize">{relevantTI.status?.replace(/_/g, " ")}</span>
-              </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Net Amount</span>
-                <span className="font-bold" style={{ color: NAVY }}>${relevantTI.transfer_amount_net?.toFixed(2)}</span>
-              </div>
-              {relevantTI.stripe_transfer_id && (
-                <div className="flex justify-between text-stone-400 text-xs">
-                  <span>Transfer ID</span>
-                  <span className="font-mono">{relevantTI.stripe_transfer_id}</span>
+          {/* Transfer instructions — one line per share, so the deposit and the
+              final balance are never confused with each other */}
+          {orderTIs.length > 0 && (
+            <div className="border border-stone-200 rounded-xl p-4 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">Transfer Instructions</p>
+              {orderTIs.map(ti => (
+                <div key={ti.id} className="flex items-start justify-between gap-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium text-stone-700">{TI_TYPE_LABELS[ti.type] || ti.type}</p>
+                    <p className="text-xs text-stone-400">{TI_STATUS_LABELS[ti.status] || ti.status?.replace(/_/g, " ")}</p>
+                    {ti.stripe_transfer_id && <p className="text-xs font-mono text-stone-400 truncate">{ti.stripe_transfer_id}</p>}
+                  </div>
+                  <span className="font-bold whitespace-nowrap" style={{ color: NAVY }}>
+                    ${(Number(ti.transfer_amount_net) || 0).toFixed(2)}
+                  </span>
                 </div>
-              )}
+              ))}
             </div>
           )}
 
@@ -193,8 +216,8 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
             <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200">
               <Shield className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-semibold text-amber-800">First Custom Build Deposit Hold</p>
-                <p className="text-xs text-amber-700 mt-0.5">This is the builder's first custom order. Deposit release requires admin approval before build can begin.</p>
+                <p className="text-xs font-semibold text-amber-800">First Custom Build Deposit Awaiting Approval</p>
+                <p className="text-xs text-amber-700 mt-0.5">Approve the deposit release below to pay the builder and authorize the build. Deposits are never held for delivery - only the final balance is.</p>
               </div>
             </div>
           )}
@@ -313,20 +336,24 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
                 </div>
               )}
 
-              {/* Process Payout (existing TI in ready_for_transfer) */}
-              {canProcessPayout && relevantTI && (
+              {/* Release each ready share on its own, so the deposit is never
+                  skipped and never paid twice */}
+              {readyTIs.map(ti => (
                 <button
+                  key={ti.id}
                   disabled={processing}
-                  onClick={() => invokeAction("processTransferInstruction", { transferInstructionId: relevantTI.id }, "Payout transfer initiated.")}
+                  onClick={() => invokeAction("processTransferInstruction", { transferInstructionId: ti.id }, "Payout transfer initiated.")}
                   className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg text-white transition-colors disabled:opacity-50"
                   style={{ backgroundColor: NAVY }}
                   onMouseEnter={e => !processing && (e.currentTarget.style.backgroundColor = "#1A2D45")}
                   onMouseLeave={e => !processing && (e.currentTarget.style.backgroundColor = NAVY)}
                 >
                   <Send className="w-3.5 h-3.5" />
-                  {processing ? "Processing..." : `Release Payout - $${relevantTI.transfer_amount_net?.toFixed(2)}`}
+                  {processing
+                    ? "Processing..."
+                    : `Release ${TI_TYPE_LABELS[ti.type] || "Payout"} - $${(Number(ti.transfer_amount_net) || 0).toFixed(2)}`}
                 </button>
-              )}
+              ))}
 
               {/* Release Payout (no existing TI - creates one on the fly) */}
               {canReleasePayout && !canProcessPayout && (
@@ -373,9 +400,9 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
                         <AlertOctagon className="w-4 h-4 text-blue-600 flex-shrink-0" />
                         <span className="text-xs font-medium text-blue-800">
                           {hasRealCharge
-                            ? `This will create a real Stripe transfer of $${(order.builder_net_payout_expected || (order.total_gross_amount || order.total_amount || 0) * 0.95).toFixed(2)} to ${builderProfile?.business_name || order.builder_name}'s Stripe account.`
+                            ? `This will create a real Stripe transfer of $${readyTotal.toFixed(2)} to ${builderProfile?.business_name || order.builder_name}'s Stripe account.`
                             : `This order has no real Stripe charge - payout will be marked as released without a Stripe transfer (test/manual order).`
-                        }
+                          }
                         </span>
                         <div className="flex gap-2 ml-auto">
                           <button

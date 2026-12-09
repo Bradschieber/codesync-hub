@@ -41,6 +41,7 @@ const STATUS_MESSAGES = {
   build_in_progress:     { text: "Your instrument is currently being built by hand.", type: "info" },
   build_complete:        { text: "Your instrument is complete and awaiting final payment before shipment.", type: "payment" },
   awaiting_final_payment:{ text: "Your instrument is complete and awaiting final payment before shipment.", type: "payment" },
+  final_payment_paid:    { text: "Final payment received. Your builder is preparing your instrument for shipment.", type: "info" },
   preparing_to_ship:     { text: "The builder is preparing your instrument for shipment.", type: "info" },
   shipped:               { text: "Your instrument has shipped and is on the way.", type: "shipped" },
   received_by_buyer:     { text: "Your instrument has been delivered. Enjoy!", type: "complete" },
@@ -60,6 +61,10 @@ function getEffectiveStatus(order) {
       delivered: "delivered",
     };
     if (stockStatusMap[order.current_status]) return stockStatusMap[order.current_status];
+  }
+  // Once the balance is paid the order is no longer "awaiting final payment"
+  if (order.order_type === "custom" && order.final_payment_paid && order.fulfillment_status === "build_complete") {
+    return "final_payment_paid";
   }
   if (
     order.order_type === "custom" &&
@@ -105,6 +110,21 @@ export default function Orders() {
 
   function toggleExpand(id) {
     setExpanded(e => ({ ...e, [id]: !e[id] }));
+  }
+
+  // After a payment the order is re-read from the server a few times, because the
+  // webhook that records the payment can land a moment after the card is charged.
+  async function refreshOrder(orderId) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const fresh = await base44.entities.Order.get(orderId).catch(() => null);
+      const settled = fresh && !["deposit_pending", "final_payment_pending"].includes(fresh.current_status);
+      if (settled) {
+        setOrders(prev => prev.map(o => (o.id === orderId ? fresh : o)));
+        return fresh;
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+    return null;
   }
 
   const activeOrders = orders.filter(o =>
@@ -153,7 +173,8 @@ export default function Orders() {
                   <OrderCard key={order.id} order={order} user={user}
                     expanded={!!expanded[order.id]}
                     onToggle={() => toggleExpand(order.id)}
-                    onContact={() => setContactOrder(order)} />
+                    onContact={() => setContactOrder(order)}
+                    onPaymentSettled={() => refreshOrder(order.id)} />
                 ))}
               </div>
             </section>
@@ -166,7 +187,8 @@ export default function Orders() {
                   <OrderCard key={order.id} order={order} user={user}
                     expanded={!!expanded[order.id]}
                     onToggle={() => toggleExpand(order.id)}
-                    onContact={() => setContactOrder(order)} />
+                    onContact={() => setContactOrder(order)}
+                    onPaymentSettled={() => refreshOrder(order.id)} />
                 ))}
               </div>
             </section>
@@ -181,11 +203,15 @@ export default function Orders() {
   );
 }
 
-function OrderCard({ order, user, expanded, onToggle, onContact }) {
+function OrderCard({ order, user, expanded, onToggle, onContact, onPaymentSettled }) {
   // Hooks must come first
   const [localOrder, setLocalOrder] = useState(order);
   const [reportIssueOpen, setReportIssueOpen] = useState(false);
   const [activeDispute, setActiveDispute] = useState(null);
+  const [paymentNotice, setPaymentNotice] = useState(null);
+
+  // Follow the refreshed copy once the server confirms the payment
+  useEffect(() => { setLocalOrder(order); }, [order]);
 
   const currentOrder = localOrder;
   const instruments  = currentOrder.items || [];
@@ -282,7 +308,15 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
               order={currentOrder}
               user={user}
               onDepositPaid={() => {
-                setLocalOrder(o => ({ ...o, current_status: "deposit_paid" }));
+                setLocalOrder(o => ({
+                  ...o,
+                  current_status: "deposit_paid",
+                  fulfillment_status: "deposit_paid",
+                  payment_stage: "deposit_paid",
+                  deposit_amount_paid: o.deposit_amount_paid || o.deposit_amount,
+                }));
+                setPaymentNotice({ kind: "deposit", amount: currentOrder.deposit_amount });
+                onPaymentSettled?.();
                 logLegalAcceptance(base44, {
                   user,
                   agreementType: "deposit_authorization",
@@ -303,7 +337,16 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
               order={currentOrder}
               user={user}
               onFinalPaid={() => {
-                setLocalOrder(o => ({ ...o, current_status: "final_payment_paid", final_payment_paid: true }));
+                setLocalOrder(o => ({
+                  ...o,
+                  current_status: "final_payment_paid",
+                  final_payment_paid: true,
+                  payment_stage: "final_payment_received",
+                  fulfillment_status: "build_complete",
+                  final_balance_amount_paid: o.final_balance_amount_paid || o.final_balance_amount,
+                }));
+                setPaymentNotice({ kind: "final", amount: currentOrder.final_balance_amount });
+                onPaymentSettled?.();
                 logLegalAcceptance(base44, {
                   user,
                   agreementType: "final_payment_authorization",
@@ -316,6 +359,25 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
                 }).catch(() => {});
               }}
             />
+          )}
+
+          {/* Payment confirmation — shown the moment a charge succeeds */}
+          {paymentNotice && (
+            <div className="flex items-start gap-3 rounded-xl p-4 bg-green-50 border border-green-200">
+              <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-green-800">
+                  {paymentNotice.kind === "deposit"
+                    ? `Deposit received - $${(paymentNotice.amount || 0).toLocaleString()}`
+                    : `Final payment received - $${(paymentNotice.amount || 0).toLocaleString()}`}
+                </p>
+                <p className="text-xs text-green-700 mt-0.5">
+                  {paymentNotice.kind === "deposit"
+                    ? "Your payment went through and your builder has been authorized to begin work."
+                    : "Your payment went through. The builder is preparing your instrument for shipment."}
+                </p>
+              </div>
+            </div>
           )}
 
           {/* Dynamic Status Message (non-payment stages) */}
@@ -339,8 +401,8 @@ function OrderCard({ order, user, expanded, onToggle, onContact }) {
             </div>
           )}
 
-          {/* Progress Tracker */}
-          <OrderProgressTracker order={order} />
+          {/* Progress Tracker — uses the freshest copy of the order */}
+          <OrderProgressTracker order={currentOrder} />
 
           {/* Payment Summary */}
           {order.order_type === "custom" && order.total_amount > 0 && (
