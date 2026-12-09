@@ -115,7 +115,7 @@ const faqSections = [
     items: [
       {
         question: "Who ships the instrument?",
-        answer: "Builders are responsible for packaging and shipping the instrument, submitting accurate shipment information, and using valid tracking.",
+        answer: "Builders are responsible for packaging and shipping the instrument, submitting accurate shipment information, and using valid tracking.\n\nSee Shipping Your Instrument for the full guide.",
       },
       {
         question: "What is the builder responsible for during fulfillment?",
@@ -138,6 +138,12 @@ const faqSections = [
         answer: "Builders set their own warranty policy. Warranty terms become part of the transaction, and coverage generally begins when the instrument is delivered to the buyer.",
       },
     ],
+    footnote: {
+      before: "For pricing, tracking, international orders, and custom-build shipping, read",
+      linkLabel: "Shipping Your Instrument",
+      after: ".",
+      page: "BuilderShippingGuide",
+    },
   },
   {
     title: "Fees and Platform Rules",

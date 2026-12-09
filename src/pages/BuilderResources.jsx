@@ -22,6 +22,11 @@ const faqResources = [
     page: "BuilderCustomBuildGuide",
   },
   {
+    title: "Shipping Your Instrument",
+    description: "Shipping prices, tracking, international orders, and getting it there safely.",
+    page: "BuilderShippingGuide",
+  },
+  {
     title: "Builder FAQ",
     description: "Answers to common questions about Stringed Collective - payments, shipping, custom builds, and more.",
     page: "BuilderFAQ",

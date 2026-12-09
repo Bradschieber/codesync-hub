@@ -240,6 +240,8 @@ Careful shipping protects more than the instrument. It protects the whole transa
 
 #### Final thought
 
-Packing is part of the work. Done well, it helps the instrument arrive the way it should and keeps everyone's stress level lower.`,
+Packing is part of the work. Done well, it helps the instrument arrive the way it should and keeps everyone's stress level lower.
+
+For pricing, tracking, and payout, see [Shipping Your Instrument](/BuilderShippingGuide).`,
   },
 ];

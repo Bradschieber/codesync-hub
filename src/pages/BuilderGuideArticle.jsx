@@ -6,6 +6,35 @@ import { successGuides } from "@/lib/builderGuides";
 
 const NAVY = "#1B2B4B";
 
+const LINK_PATTERN = /\[([^\]]+)\]\(([^)]+)\)/g;
+
+// Supports [label](/path) inside guide paragraphs and list items.
+function renderInline(text) {
+  const nodes = [];
+  let lastIndex = 0;
+  let match;
+  LINK_PATTERN.lastIndex = 0;
+
+  while ((match = LINK_PATTERN.exec(text)) !== null) {
+    if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
+    nodes.push(
+      <Link
+        key={`${match.index}-${match[1]}`}
+        to={match[2]}
+        className="underline font-medium"
+        style={{ color: NAVY }}
+      >
+        {match[1]}
+      </Link>
+    );
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (!nodes.length) return text;
+  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
+  return nodes;
+}
+
 function renderArticle(text) {
   const lines = text.split("\n");
   const elements = [];
@@ -29,7 +58,7 @@ function renderArticle(text) {
     } else if (line.startsWith("* ") || line.startsWith("- ")) {
       const listItems = [];
       while (i < lines.length && (lines[i].startsWith("* ") || lines[i].startsWith("- "))) {
-        listItems.push(<li key={i}>{lines[i].replace(/^[*-] /, "")}</li>);
+        listItems.push(<li key={i}>{renderInline(lines[i].replace(/^[*-] /, ""))}</li>);
         i++;
       }
       elements.push(
@@ -43,7 +72,7 @@ function renderArticle(text) {
     } else {
       elements.push(
         <p key={i} className="text-sm leading-relaxed mb-3" style={{ color: "#4A4A4A" }}>
-          {line}
+          {renderInline(line)}
         </p>
       );
     }
