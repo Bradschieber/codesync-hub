@@ -187,6 +187,23 @@ export default function DashboardProfile() {
                   <input value={form.last_name || ""} onChange={e => setForm({...form, last_name: e.target.value})} placeholder="Last name" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300" />
                 </div>
               </div>
+              <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.show_name_on_storefront !== false}
+                    onChange={e => setForm({ ...form, show_name_on_storefront: e.target.checked })}
+                    className="h-4 w-4 rounded mt-0.5"
+                    style={{ accentColor: "#1B2B4B" }}
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-gray-700">Show my name on my storefront</span>
+                    <span className="block text-xs text-gray-400 mt-0.5 leading-relaxed">
+                      Adds "Built by {form.first_name || "your name"}{form.last_name ? ` ${form.last_name}` : ""}" under your story. Turn it off to show only your shop name.
+                    </span>
+                  </span>
+                </label>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Tagline <span className="text-gray-400 font-normal">(optional)</span></label>
                 <input value={form.tag_line || ""} onChange={e => setForm({...form, tag_line: e.target.value})} placeholder='e.g. "Handbuilt electric guitars from the Pacific Northwest"' className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300" />

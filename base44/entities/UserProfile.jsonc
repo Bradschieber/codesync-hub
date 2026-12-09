@@ -27,6 +27,11 @@
     "bio": {
       "type": "string"
     },
+    "show_name_on_storefront": {
+      "type": "boolean",
+      "default": true,
+      "description": "When true (the default), the builder's full name is shown as 'Built by First Last' on their storefront. Turned off, the storefront shows only the shop name."
+    },
     "brand_story": {
       "type": "string"
     },

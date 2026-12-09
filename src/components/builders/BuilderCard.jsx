@@ -103,9 +103,12 @@ export default function BuilderCard({ builder, listings = [] }) {
 
       {/* ── Text area ── */}
       <div className="p-3">
-        <h3 className="font-bold text-sm leading-tight mb-0.5 truncate" style={{ color: "#1A1A1A" }}>
-          {name}
-        </h3>
+        {/* The fallback tile already shows the shop name, so it is never repeated here. */}
+        {builder.card_photo_url && (
+          <h3 className="font-bold text-sm leading-tight mb-0.5 truncate" style={{ color: "#1A1A1A" }}>
+            {name}
+          </h3>
+        )}
         {builder.location && (
           <p className="text-xs flex items-center gap-0.5 mb-1" style={{ color: "#7A7A7A" }}>
             <MapPin className="w-3 h-3 flex-shrink-0" />

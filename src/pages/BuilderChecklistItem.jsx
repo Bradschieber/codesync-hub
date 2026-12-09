@@ -7,11 +7,14 @@ import ReferencesSection from "@/components/dashboard/ReferencesSection";
 import NotificationPreferences from "@/components/dashboard/NotificationPreferences";
 import MediaUploader from "@/components/dashboard/MediaUploader";
 import LogoUploader from "@/components/dashboard/LogoUploader";
+import StoryEditor from "@/components/builder/StoryEditor";
+import CustomBuildOptionsPanel from "@/components/builder/CustomBuildOptionsPanel";
 import StripeConnectOnboarding from "@/components/builder/StripeConnectOnboarding";
 import StripeExplainerFAQ from "@/components/builder/StripeExplainerFAQ";
 import LegalAcceptanceBlock from "@/components/legal/LegalAcceptanceBlock";
 import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "@/lib/legalConfig";
 import { businessDetailsDone } from "@/lib/checklist";
+import { INSTRUMENT_CATEGORIES, normalizeInstrumentCategory } from "@/lib/specOptions";
 import { sendSmsWelcome, SMS_WELCOME_ERROR } from "@/lib/smsWelcome";
 import { normalizePhoneToE164, isValidPhoneE164 } from "@/lib/phone";
 
@@ -40,6 +43,16 @@ const ITEM_META = {
     title: "Notification preferences",
     intro: "How you want to hear about messages, quote requests, and orders.",
     time: "About 1 minute",
+  },
+  story: {
+    title: "Your story",
+    intro: "At least two sentences about you and your work. This is what buyers read first on your storefront.",
+    time: "About 5 minutes",
+  },
+  options: {
+    title: "Custom build options",
+    intro: "Pick the woods, hardware, pickups and finishes you actually build with. Buyers only see what you select here.",
+    time: "About 10 minutes",
   },
   photos: {
     title: "Add more photos",
@@ -216,14 +229,18 @@ export default function BuilderChecklistItem() {
     (item === "policies" && !policyConfirmed) ||
     (item === "business" && !businessReady);
 
+  const presetCategories = (form.instrument_types_built || [])
+    .map((i) => normalizeInstrumentCategory(i.type))
+    .filter((c) => INSTRUMENT_CATEGORIES.includes(c));
+
   const saveLabel =
-    item === "references" || item === "payments" ? "Back to dashboard" : smsNote ? "Continue to dashboard" : "Save and return to dashboard";
+    item === "references" || item === "payments" || item === "options" ? "Back to dashboard" : smsNote ? "Continue to dashboard" : "Save and return to dashboard";
 
   function handleSave() {
     if (item === "policies") return savePolicies();
     if (item === "business") return saveBusiness();
     if (item === "notifications") return saveNotifications();
-    if (item === "references" || item === "payments") {
+    if (item === "references" || item === "payments" || item === "options") {
       navigate("/Dashboard");
       return;
     }
@@ -342,6 +359,12 @@ export default function BuilderChecklistItem() {
           </div>
         )}
 
+        {item === "story" && (
+          <div className="border p-5" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
+            <StoryEditor form={form} setForm={setForm} />
+          </div>
+        )}
+
         {item === "photos" && (
           <div className="space-y-8">
             <div className="border p-5" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
@@ -357,6 +380,18 @@ export default function BuilderChecklistItem() {
                 onChange={(urls) => updateForm("media_urls", urls)}
               />
             </div>
+          </div>
+        )}
+
+        {item === "options" && (
+          <div className="border p-5" style={{ borderColor: "#E3E0D8", backgroundColor: "#FFFFFF" }}>
+            <CustomBuildOptionsPanel
+              profile={form}
+              presetCategories={presetCategories}
+              onProfileUpdated={(updated) => setForm((f) => ({ ...f, ...updated }))}
+              onSaved={() => navigate("/Dashboard")}
+              hideIntro
+            />
           </div>
         )}
 

@@ -56,6 +56,9 @@ function ItemBody({ item }) {
             <Clock className="w-3 h-3" /> {item.time}
           </p>
         )}
+        {item.note && (
+          <p className="text-xs mt-1 leading-relaxed" style={{ color: "#9A9A9A" }}>{item.note}</p>
+        )}
       </div>
     </>
   );
@@ -87,7 +90,7 @@ function ItemRow({ item }) {
   }
   return (
     <Link
-      to={`/BuilderChecklistItem?item=${item.key}`}
+      to={item.to || `/BuilderChecklistItem?item=${item.key}`}
       className="flex items-start gap-3 px-6 py-4 transition-colors"
       style={{ borderTop: "1px solid #F2EFEA" }}
       onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#FAFAF8")}

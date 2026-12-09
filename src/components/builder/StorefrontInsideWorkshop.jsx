@@ -34,6 +34,9 @@ export default function StorefrontInsideWorkshop({ builder, isOwner = false }) {
           {story && (
             <div>
               <p className="text-sm leading-relaxed text-stone-700 whitespace-pre-line">{story}</p>
+              {builder.owner_name && (
+                <p className="text-xs mt-4" style={{ color: "#8A8A8A" }}>Built by {builder.owner_name}</p>
+              )}
             </div>
           )}
 

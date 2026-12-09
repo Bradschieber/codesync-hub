@@ -89,6 +89,9 @@ export function toPublicBuilder(profile, { isOwner = false, isAdmin = false } = 
   for (const field of PUBLIC_BUILDER_FIELDS) {
     if (profile[field] !== undefined) builder[field] = profile[field];
   }
+  // The builder's name appears on the storefront only while they keep the setting on.
+  const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim();
+  if (fullName && profile.show_name_on_storefront !== false) builder.owner_name = fullName;
   builder.is_approved = isOwner || isAdmin ? profile.is_approved === true : true;
   builder.storefront_hidden = isOwner || isAdmin ? profile.storefront_hidden === true : false;
   // Custom build requests need an approved storefront and payments that can be collected

@@ -17,7 +17,7 @@ function groupedOptions(electricLabel, electric, acousticLabel, acoustic) {
   const seen = new Set(electric);
   return [
     { label: electricLabel, options: sortAZ(electric) },
-    { label: acousticLabel, options: sortAZ(acoustic.filter(o => !seen.has(o))) },
+    { label: acousticLabel, options: sortAZ(acoustic.filter(o => !seen.has(o))), acoustic: true },
   ];
 }
 
@@ -53,24 +53,28 @@ const SPEC_DEFINITIONS = [
     key: "topWood",
     label: "Top / Body Wood",
     type: "multiselect",
+    selectAll: true,
     groups: TOP_WOOD_GROUPS,
   },
   {
     key: "backWood",
     label: "Back Wood",
     type: "multiselect",
+    selectAll: true,
     groups: BACK_WOOD_GROUPS,
   },
   {
     key: "middleWood",
     label: "Middle Wood",
     type: "multiselect",
+    selectAll: true,
     options: ELECTRIC_WOOD,
   },
   {
     key: "sideWood",
     label: "Side Wood (acoustic)",
     type: "multiselect",
+    selectAll: true,
     options: ACOUSTIC_SIDES_BACK,
   },
   {
@@ -143,6 +147,7 @@ const SPEC_DEFINITIONS = [
     key: "fretMaterial",
     label: "Fretboard Material",
     type: "multiselect",
+    selectAll: true,
     options: FRETBOARD_MATERIAL,
   },
   {
@@ -159,9 +164,14 @@ const SPEC_DEFINITIONS = [
   },
 ];
 
-function MultiSelectSpec({ definition, value, onChange }) {
+function MultiSelectSpec({ definition, value, onChange, buildsAcoustic }) {
   const selected = value?.options || [];
   const notes = value?.notes || "";
+
+  // Acoustic woods only show when the builder offers an acoustic instrument.
+  const groups = definition.groups
+    ? definition.groups.filter(group => buildsAcoustic || !group.acoustic)
+    : [{ options: definition.options }];
 
   function toggleOption(opt) {
     const next = selected.includes(opt)
@@ -170,14 +180,35 @@ function MultiSelectSpec({ definition, value, onChange }) {
     onChange({ options: next, notes });
   }
 
+  function toggleGroup(options) {
+    const allSelected = options.every(o => selected.includes(o));
+    const next = allSelected
+      ? selected.filter(o => !options.includes(o))
+      : [...selected, ...options.filter(o => !selected.includes(o))];
+    onChange({ options: next, notes });
+  }
+
   return (
     <div className="bg-white border border-stone-200 rounded-xl p-4">
       <p className="text-xs font-semibold text-stone-700 mb-2">{definition.label}</p>
       <div className="space-y-3 mb-3">
-        {(definition.groups || [{ options: definition.options }]).map((group, gi) => (
+        {groups.map((group, gi) => (
           <div key={group.label || gi}>
-            {group.label && (
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400 mb-1.5">{group.label}</p>
+            {(group.label || definition.selectAll) && (
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                {group.label
+                  ? <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">{group.label}</p>
+                  : <span />}
+                {definition.selectAll && (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.options)}
+                    className="text-[10px] font-semibold uppercase tracking-widest text-wine-600 hover:underline"
+                  >
+                    {group.options.every(o => selected.includes(o)) ? "Clear" : "Select all"}
+                  </button>
+                )}
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
               {group.options.map(opt => (
@@ -230,6 +261,15 @@ export default function BuilderSpecificationsEditor({ specOptions = {}, onChange
     onChange({ ...specOptions, [key]: val });
   }
 
+  // Acoustic groups and the acoustic side wood only appear when the builder
+  // offers an acoustic instrument. Nothing selected yet shows every list.
+  const selectedCategories = specOptions.instrumentCategory?.options || [];
+  const buildsAcoustic = selectedCategories.length === 0
+    || selectedCategories.some(c => c === "Acoustic Guitar" || c === "Acoustic Bass Guitar");
+  const definitions = buildsAcoustic
+    ? SPEC_DEFINITIONS
+    : SPEC_DEFINITIONS.filter(def => def.key !== "sideWood");
+
   return (
     <div className="space-y-3">
       {!hideIntro && (
@@ -237,13 +277,14 @@ export default function BuilderSpecificationsEditor({ specOptions = {}, onChange
           For each specification, select the options you offer. Buyers will only see your available options when filling out the request form. Add notes to give buyers extra guidance.
         </p>
       )}
-      {SPEC_DEFINITIONS.map(def => (
+      {definitions.map(def => (
         def.type === "multiselect" ? (
           <MultiSelectSpec
             key={def.key}
             definition={def}
             value={specOptions[def.key]}
             onChange={val => updateSpec(def.key, val)}
+            buildsAcoustic={buildsAcoustic}
           />
         ) : (
           <NotesSpec

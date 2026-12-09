@@ -64,6 +64,19 @@ export function presenceDone(profile) {
   );
 }
 
+/** At least two sentences about the builder and their work. */
+export function storyDone(profile) {
+  const text = String(profile?.brand_story || profile?.bio || "").trim();
+  if (!text) return false;
+  const sentences = text.split(/[.!?]+/).filter((s) => s.trim().length > 0);
+  return sentences.length >= 2;
+}
+
+/** At least one photo on the storefront: a card photo or any gallery photo. */
+export function atLeastOnePhotoDone(profile) {
+  return filled(profile?.card_photo_url) || (profile?.media_urls?.length || 0) >= 1;
+}
+
 export function hasListing(profile, productCount = 0, customListingCount = 0) {
   return productCount > 0 || customListingCount > 0 || filled(profile?.custom_build_description);
 }
@@ -87,7 +100,7 @@ export function paymentsItemVisible(profile) {
 }
 
 const LISTING_LINK = { label: "Add a listing", to: "/DashboardProducts" };
-const OPTIONS_LINK = { label: "Set my options", to: "/DashboardCustomBuilds?tab=specs" };
+const OPTIONS_LINK = { label: "Set my options", to: "/BuilderChecklistItem?item=options" };
 
 /** The required "build" item, worded for the builder's selling modes. */
 function buildItem(profile, { productCount, specsSaved }) {
@@ -160,14 +173,29 @@ export function buildChecklist(profile, { referenceCount = 0, productCount = 0, 
       time: "About 1 minute",
       done: notificationsDone(profile),
     },
+    {
+      key: "story",
+      title: "Your story",
+      desc: "At least two sentences about you and your work.",
+      time: "About 5 minutes",
+      done: storyDone(profile),
+    },
+    {
+      key: "photo",
+      title: "At least one photo",
+      desc: "A finished instrument, your bench, or a build in progress.",
+      time: "About 2 minutes",
+      done: atLeastOnePhotoDone(profile),
+      to: "/BuilderChecklistItem?item=photos",
+    },
     buildItem(profile, { productCount, specsSaved }),
   ];
 
   const optional = [
     {
       key: "photos",
-      title: "Add more photos",
-      desc: "Your logo and a fuller workshop gallery. Optional, but storefronts with more photos earn more trust.",
+      title: "Your logo and full gallery",
+      desc: "A logo and a fuller workshop gallery. Optional, but storefronts with more photos earn more trust.",
       time: "About 5 minutes",
       done: photosDone(profile),
     },
@@ -180,14 +208,26 @@ export function buildChecklist(profile, { referenceCount = 0, productCount = 0, 
     },
   ];
 
-  const requiredDone = required.filter((i) => i.done).length;
+  // Story and photos only gate new submissions. A builder who already submitted or
+  // was approved keeps that status: the items still show as to-dos, but never count
+  // against an existing storefront.
+  const alreadySubmitted = !!(profile?.onboarding_submitted_at || profile?.is_approved);
+  const counted = alreadySubmitted
+    ? required.filter((i) => i.key !== "story" && i.key !== "photo")
+    : required;
+  const requiredDone = counted.filter((i) => i.done).length;
+  const withNotes = alreadySubmitted
+    ? required.map((i) => (i.key === "story" || i.key === "photo")
+        ? { ...i, note: "New requirement. Add it when you can - your storefront stays as it is." }
+        : i)
+    : required;
 
   return {
-    required,
+    required: withNotes,
     optional,
     requiredDone,
-    requiredTotal: required.length,
-    readyToSubmit: requiredDone === required.length,
+    requiredTotal: counted.length,
+    readyToSubmit: requiredDone === counted.length,
   };
 }
 
@@ -198,6 +238,8 @@ export function adminChecklistSummary(profile, referenceCount = 0) {
     { label: "Details", done: businessDetailsDone(profile) },
     { label: "References", done: referenceCount > 0 },
     { label: "Notifications", done: notificationsDone(profile) },
+    { label: "Story", done: storyDone(profile) },
+    { label: "Photos", done: atLeastOnePhotoDone(profile) },
     { label: "Submitted", done: !!profile?.onboarding_submitted_at },
     { label: "Payments", done: paymentsConnected(profile) },
   ];

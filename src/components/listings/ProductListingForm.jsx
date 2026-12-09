@@ -59,14 +59,17 @@ export default function ProductListingForm({ form, setForm, uploadingImage, onUp
       </div>
 
       <div className="mb-4">
-        <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={LABEL_STYLE}>About This Build (editorial)</label>
+        <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={LABEL_STYLE}>The story of this build (optional)</label>
+        <p className="text-xs leading-relaxed mb-2" style={{ color: "#7A7A7A" }}>
+          The materials, the idea, what makes this one yours. Buyers read it.
+        </p>
         <textarea
           rows={3}
           value={form.about_this_build}
           onChange={e => setForm(f => ({ ...f, about_this_build: e.target.value }))}
           className="w-full border px-3 py-2.5 text-sm focus:outline-none resize-none"
           style={{ borderColor: "#DEDBD6" }}
-          placeholder="Materials, inspiration, craftsmanship story..."
+          placeholder="e.g. A one-piece swamp ash body with a hand-rubbed oil finish, built around a pair of low-wind single coils."
         />
       </div>
 
@@ -74,21 +77,26 @@ export default function ProductListingForm({ form, setForm, uploadingImage, onUp
       <div className="mb-4">
         <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={LABEL_STYLE}>Photos</label>
         <p className="text-xs leading-relaxed mb-3" style={{ color: "#7A7A7A" }}>
-          Add your listing photos here. Your <strong>first photo</strong> is your <strong>primary listing photo</strong> - we use it to create a <strong>clean marketplace version</strong> for catalog, search, homepage features, and other browsing areas across Stringed Collective. This helps every listing look polished, consistent, and professional wherever shoppers browse multiple instruments side by side. Your additional photos appear in your listing gallery, where you can show close-up details, shop context, and your own visual style.
+          Your first photo is your primary listing photo. The rest fill out your listing gallery.
         </p>
 
         {/* Primary photo guidance */}
         <div className="mb-3 p-3 text-xs leading-relaxed" style={{ backgroundColor: "#F5F3F0", borderLeft: "3px solid #D4A96A" }}>
           <p className="font-semibold mb-1" style={{ color: "#4A3A2A" }}>Primary listing photo</p>
-          <p className="mb-2" style={{ color: "#6B5A4A" }}>Your first photo should be a straight-on image of the full instrument, from the top of the headstock to the bottom of the body. For best results:</p>
-          <ul className="space-y-0.5 mb-2" style={{ color: "#6B5A4A" }}>
+          <p className="mb-2" style={{ color: "#6B5A4A" }}>A straight-on image of the full instrument, from the top of the headstock to the bottom of the body.</p>
+          <ul className="space-y-0.5" style={{ color: "#6B5A4A" }}>
             <li>· Center the instrument in the frame</li>
             <li>· Include the full instrument</li>
             <li>· Leave a little space around the edges</li>
             <li>· Use a simple background</li>
             <li>· Avoid angled shots or tight crops</li>
           </ul>
-          <p style={{ color: "#6B5A4A" }}>Only the background and presentation are standardized - your instrument itself is never altered. This helps your listing look its cleanest and most professional in browsing areas where shoppers are comparing multiple instruments.</p>
+          <details className="mt-2">
+            <summary className="cursor-pointer font-semibold" style={{ color: "#4A3A2A" }}>Why?</summary>
+            <p className="mt-2" style={{ color: "#6B5A4A" }}>
+              We use your first photo to create a clean marketplace version for catalog, search, homepage features, and other browsing areas across Stringed Collective. This keeps every listing polished and consistent wherever shoppers compare instruments side by side. Only the background and presentation are standardized - your instrument itself is never altered. Your additional photos appear in your gallery, where you can show close-up details, shop context, and your own visual style.
+            </p>
+          </details>
         </div>
 
         <div className="flex flex-wrap gap-3 mb-3">
@@ -142,10 +150,6 @@ export default function ProductListingForm({ form, setForm, uploadingImage, onUp
           />
         </div>
         <div className="flex flex-col gap-3 pt-5">
-          <label className="flex items-center gap-2 text-sm cursor-pointer">
-            <input type="checkbox" checked={form.is_available} onChange={e => setForm(f => ({ ...f, is_available: e.target.checked }))} className="w-4 h-4 accent-slate-700" />
-            <span style={{ color: "#4A4A4A" }}>Listed as available</span>
-          </label>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={form.offers_local_pickup} onChange={e => setForm(f => ({ ...f, offers_local_pickup: e.target.checked }))} className="w-4 h-4 accent-slate-700" />
             <span style={{ color: "#4A4A4A" }}>Offers local pickup</span>

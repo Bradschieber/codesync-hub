@@ -18,7 +18,8 @@ import { LEGAL_URLS, LEGAL_VERSIONS, logLegalAcceptance } from "../lib/legalConf
 import ProductListingForm, { INITIAL_PRODUCT_FORM } from "../components/listings/ProductListingForm";
 import { buildProductPayload } from "@/lib/listingPayload";
 import CustomBuildOptionsPanel from "../components/builder/CustomBuildOptionsPanel";
-import { INSTRUMENT_CATEGORIES } from "@/lib/specOptions";
+import { INSTRUMENT_CATEGORIES, normalizeInstrumentCategory } from "@/lib/specOptions";
+import { STORY_PROMPTS } from "@/lib/storyPrompts";
 import {
   BANNER_CROP_ASPECT,
   BANNER_EXPORT_WIDTH,
@@ -92,14 +93,6 @@ function resumeScreen(p) {
 
 const INSTRUMENT_TYPES = INSTRUMENT_CATEGORIES;
 
-const STORY_PROMPTS = [
-  { label: "Who You Are", hint: "Introduce yourself - where you're from, your background, what makes you, you." },
-  { label: "Why You Build", hint: "What drew you to lutherie? Was there a moment or person that started it all?" },
-  { label: "Your Philosophy", hint: "What makes a great playing experience? What do you obsess over when building?" },
-  { label: "Your Journey", hint: "How long have you been building? How has your craft evolved?" },
-  { label: "Your Shop", hint: "Tell us about where the magic happens - your setup, your tools, your process." },
-];
-
 // The first sentence of the builder's story, used to seed the short intro.
 function firstSentence(text) {
   const t = (text || "").trim();
@@ -127,6 +120,18 @@ export default function BuilderOnboarding() {
   const [legalChecked, setLegalChecked] = useState({ privacy_policy: false, terms_of_use: false, builder_terms: false });
   const [legalAcceptanceLogged, setLegalAcceptanceLogged] = useState(false);
   const [listingForm, setListingForm] = useState(INITIAL_PRODUCT_FORM);
+
+  // Part 1 already told us what they build, so the listing starts on that category.
+  useEffect(() => {
+    if (screen !== "listing") return;
+    setListingForm((prev) => {
+      if (prev.specifications?.instrumentCategory) return prev;
+      const first = (form.instrument_types_built || [])[0]?.type;
+      const category = first ? normalizeInstrumentCategory(first) : null;
+      if (!category) return prev;
+      return { ...prev, specifications: { ...prev.specifications, instrumentCategory: category } };
+    });
+  }, [screen]);
   const [uploadingListingImage, setUploadingListingImage] = useState(false);
   const [savingListing, setSavingListing] = useState(false);
   const [savingBuild, setSavingBuild] = useState(false);
@@ -653,7 +658,16 @@ export default function BuilderOnboarding() {
                     >
                       <p className="text-xs font-bold mb-0.5" style={{ color: activePrompt === i ? NAVY : "#3A3A3A" }}>{p.label}</p>
                       {activePrompt === i
-                        ? <p className="text-xs leading-relaxed mt-1.5" style={{ color: "#4A5A6A" }}>{p.hint}</p>
+                        ? (
+                          <ul className="mt-1.5 space-y-1">
+                            {p.questions.map((q) => (
+                              <li key={q} className="text-xs leading-relaxed flex gap-1.5" style={{ color: "#4A5A6A" }}>
+                                <span style={{ color: "#9A9A9A" }}>·</span>
+                                <span>{q}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )
                         : <p className="text-xs" style={{ color: "#C0BDB8" }}>Expand →</p>
                       }
                     </button>
