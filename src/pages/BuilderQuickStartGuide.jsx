@@ -219,7 +219,9 @@ export default function BuilderQuickStartGuide() {
               them, then choose the options you offer. When buyers request a quote, they only see the options you've
               selected, so they can't ask for something you don't build. It's a long list, so you can save and finish it
               later from your dashboard (Custom Builds →{" "}
-              <GuideLink to={createPageUrl("DashboardCustomBuilds")}>My Specifications</GuideLink>).
+              <GuideLink to={createPageUrl("DashboardCustomBuilds")}>My Specifications</GuideLink>). See{" "}
+              <GuideLink to="/BuilderCustomBuildGuide">Your First Custom Build</GuideLink> for how a custom order runs
+              from request to payout.
             </li>
             <li>
               <Lead>Both:</Lead> set up your custom builds first, then add a stock listing if you'd like. Either one is

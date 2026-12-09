@@ -61,7 +61,7 @@ const faqSections = [
       },
       {
         question: "When is final payment due?",
-        answer: "When the builder marks a custom build as complete, the buyer is notified that final payment is required. Under the current transaction rules, final payment must be submitted within five (5) calendar days after notice is sent through the platform.",
+        answer: "When the builder marks your build complete, you'll be asked to pay the final balance. The order shows your due date, usually 7 days, and never less than 3.",
       },
       {
         question: "Can a builder ship before I make the final payment?",

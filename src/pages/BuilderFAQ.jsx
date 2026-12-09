@@ -42,6 +42,12 @@ const faqSections = [
   },
   {
     title: "Listings and Selling",
+    footnote: {
+      page: "BuilderCustomBuildGuide",
+      before: "For every step in order, see",
+      linkLabel: "Your First Custom Build",
+      after: ".",
+    },
     items: [
       {
         question: "How do I list instruments?",
@@ -67,7 +73,12 @@ const faqSections = [
   },
   {
     title: "Orders, Payments, and Payouts",
-    footnotePage: "BuilderGettingPaid",
+    footnote: {
+      page: "BuilderGettingPaid",
+      before: "For the full timeline with examples, see",
+      linkLabel: "Getting Paid",
+      after: ".",
+    },
     items: [
       {
         question: "How are payments handled?",
@@ -246,17 +257,17 @@ export default function BuilderFAQ() {
                 <FAQItem key={item.question} question={item.question} answer={item.answer} />
               ))}
             </div>
-            {section.footnotePage && (
+            {section.footnote && (
               <p className="text-sm leading-relaxed pt-5" style={{ color: "#6B6B6B" }}>
-                For the full timeline with examples, see{" "}
+                {section.footnote.before}{" "}
                 <Link
-                  to={createPageUrl(section.footnotePage)}
+                  to={createPageUrl(section.footnote.page)}
                   className="underline font-medium"
                   style={{ color: NAVY }}
                 >
-                  Getting Paid
+                  {section.footnote.linkLabel}
                 </Link>
-                .
+                {section.footnote.after}
               </p>
             )}
           </div>

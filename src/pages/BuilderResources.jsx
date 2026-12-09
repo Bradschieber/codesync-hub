@@ -17,6 +17,11 @@ const faqResources = [
     page: "BuilderGettingPaid",
   },
   {
+    title: "Your First Custom Build",
+    description: "From quote request to payout, step by step.",
+    page: "BuilderCustomBuildGuide",
+  },
+  {
     title: "Builder FAQ",
     description: "Answers to common questions about Stringed Collective - payments, shipping, custom builds, and more.",
     page: "BuilderFAQ",
