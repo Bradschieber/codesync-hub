@@ -18,8 +18,10 @@ Deno.serve(async (req) => {
     if (!tiList.length) return Response.json({ error: 'TransferInstruction not found' }, { status: 404 });
     const ti = tiList[0];
 
-    if (ti.status !== 'ready_for_transfer') {
-      return Response.json({ error: `TransferInstruction must be ready_for_transfer, current: ${ti.status}` }, { status: 400 });
+    // A failed instruction is still owed and is retried from here. The payout guards
+    // below still refuse a duplicate or an over-payment.
+    if (!['ready_for_transfer', 'failed'].includes(ti.status)) {
+      return Response.json({ error: `TransferInstruction must be ready_for_transfer or failed, current: ${ti.status}` }, { status: 400 });
     }
 
     if (!ti.stripe_account_id_destination) {

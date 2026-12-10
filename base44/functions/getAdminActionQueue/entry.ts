@@ -49,8 +49,11 @@ Deno.serve(async (req) => {
     // 6. Buyer default review
     const buyerDefaultQueue = activeOrders.filter(o => o.current_status === 'buyer_default_review');
 
-    // 7. Payout failed
-    const payoutFailedQueue = activeOrders.filter(o => o.payout_status === 'payout_failed');
+    // 7. Payout failed — carry the failed instruction so the queue can show the
+    // amount and the Stripe error, and retry it
+    const payoutFailedQueue = activeOrders
+      .filter(o => o.payout_status === 'payout_failed')
+      .map(o => ({ ...o, _failed_ti: allTIs.find(t => t.order_id === o.id && t.status === 'failed') || null }));
 
     // 8. Recently resolved issues / refunds for awareness
     const recentResolutionQueue = allDisputes.filter(d =>

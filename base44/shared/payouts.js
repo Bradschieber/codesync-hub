@@ -6,6 +6,8 @@
  * being paid twice for the same order.
  */
 
+import { notifyAdminsOfTransferFailure } from './payoutAlerts.js';
+
 export const PLATFORM_FEE_PERCENT = 0.05;
 
 // A transfer instruction in one of these states still has money to move.
@@ -156,6 +158,8 @@ export async function assertPayoutAllowed(base44, order, ti) {
  */
 export async function recomputePayoutStatus(base44, order, paidType) {
   const all = await base44.asServiceRole.entities.TransferInstruction.filter({ order_id: order.id });
+  // A failed transfer is money still owed: the order can never read as released.
+  if (all.some(t => t.status === 'failed')) return 'payout_failed';
   const open = all.filter(t => OPEN_TI_STATUSES.includes(t.status) && !wasPaid(t));
   if (open.length > 0) return 'partially_released';
 
@@ -168,6 +172,25 @@ export async function recomputePayoutStatus(base44, order, paidType) {
 }
 
 /**
+ * The Stripe charge that funded this instruction. Every payment has its own charge,
+ * so a deposit and a final balance never share one.
+ */
+export async function resolveSourceCharge(base44, order, ti) {
+  const paymentType = ti.type === 'deposit_release'
+    ? 'deposit'
+    : (order.order_type === 'stock' ? 'full_purchase' : 'final_balance');
+  const payments = await base44.asServiceRole.entities.Payment.filter({
+    order_id: order.id,
+    status: 'succeeded',
+    type: paymentType,
+  });
+  const withCharge = payments.find(p => p.stripe_charge_id);
+  if (withCharge) return withCharge.stripe_charge_id;
+  if (ti.type === 'deposit_release') return order.stripe_charge_id || null;
+  return order.stripe_final_charge_id || order.stripe_charge_id || null;
+}
+
+/**
  * Sends one transfer to the builder and records it. Both the admin payout release
  * and the direct instruction processor use this, so the two can never diverge.
  */
@@ -176,6 +199,9 @@ export async function executeTransfer({ base44, stripe, order, ti, user }) {
     throw new PayoutError('no_destination', 'No Stripe destination account set on this transfer instruction.');
   }
   const amount = round2(ti.transfer_amount_net);
+  // Tie the transfer to the charge that funded it, so the funds move as soon as
+  // that charge clears instead of waiting on the platform's available balance.
+  const sourceCharge = await resolveSourceCharge(base44, order, ti);
 
   await base44.asServiceRole.entities.TransferInstruction.update(ti.id, {
     status: 'transfer_initiated',
@@ -188,6 +214,7 @@ export async function executeTransfer({ base44, stripe, order, ti, user }) {
       amount: Math.round(amount * 100),
       currency: 'usd',
       destination: ti.stripe_account_id_destination,
+      ...(sourceCharge ? { source_transaction: sourceCharge } : {}),
       metadata: {
         transfer_instruction_id: ti.id,
         order_id: order.id,
@@ -210,6 +237,8 @@ export async function executeTransfer({ base44, stripe, order, ti, user }) {
       actor_role: 'admin',
       details_json: { error: stripeError.message },
     });
+    // The money is still owed, so the admins hear about it straight away.
+    await notifyAdminsOfTransferFailure({ base44, order, ti, error: stripeError });
     throw new PayoutError('stripe_failed', 'Stripe transfer failed: ' + stripeError.message);
   }
 
@@ -217,6 +246,7 @@ export async function executeTransfer({ base44, stripe, order, ti, user }) {
     status: 'succeeded',
     stripe_transfer_id: stripeTransfer.id,
     actual_release_date: new Date().toISOString(),
+    failure_reason: null,
   });
 
   // A deposit never completes the order: the status is derived from what is still

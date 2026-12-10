@@ -193,10 +193,25 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
                     <p className="font-medium text-stone-700">{TI_TYPE_LABELS[ti.type] || ti.type}</p>
                     <p className="text-xs text-stone-400">{TI_STATUS_LABELS[ti.status] || ti.status?.replace(/_/g, " ")}</p>
                     {ti.stripe_transfer_id && <p className="text-xs font-mono text-stone-400 truncate">{ti.stripe_transfer_id}</p>}
+                    {ti.status === "failed" && ti.failure_reason && (
+                      <p className="text-xs text-red-600 leading-snug mt-1">{ti.failure_reason}</p>
+                    )}
                   </div>
-                  <span className="font-bold whitespace-nowrap" style={{ color: NAVY }}>
-                    ${(Number(ti.transfer_amount_net) || 0).toFixed(2)}
-                  </span>
+                  <div className="text-right flex-shrink-0 space-y-1">
+                    <span className="font-bold whitespace-nowrap block" style={{ color: NAVY }}>
+                      ${(Number(ti.transfer_amount_net) || 0).toFixed(2)}
+                    </span>
+                    {ti.status === "failed" && (
+                      <button
+                        disabled={processing}
+                        onClick={() => invokeAction("processTransferInstruction", { transferInstructionId: ti.id }, "Payout retried.")}
+                        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md text-white ml-auto disabled:opacity-50"
+                        style={{ backgroundColor: "#991B1B" }}
+                      >
+                        <RefreshCw className="w-3 h-3" /> Retry
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -488,7 +503,7 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
                   {order.payout_status === "fully_released"
                     ? "✓ Payout complete"
                     : order.payout_status === "payout_failed"
-                    ? "⚠ Payout failed - check Stripe"
+                    ? `⚠ Payout failed - ${orderTIs.find(t => t.status === "failed")?.failure_reason || "check Stripe"}`
                     : order.current_status === "pending_payment" && (order.stripe_payment_intent_id || order.stripe_charge_id)
                     ? "Payment in progress - cannot cancel until payment resolves"
                     : order.current_status === "delivered" && order.delivery_confirmed && order.payout_status === "fully_released"

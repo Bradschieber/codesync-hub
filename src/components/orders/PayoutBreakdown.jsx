@@ -15,12 +15,17 @@ const PAYOUT_STATUS_CONFIG = {
   payout_failed:           { label: "Payout Failed",             color: "#991B1B", bg: "#FEE2E2" },
 };
 
-function StatusBadge({ status }) {
+function StatusBadge({ status, isAdmin }) {
   const cfg = PAYOUT_STATUS_CONFIG[status] || PAYOUT_STATUS_CONFIG.pending;
+  // A failed transfer is an internal problem: builders see that it is delayed,
+  // never the raw failure.
+  const label = status === "payout_failed" && !isAdmin
+    ? "Payout delayed - we're on it"
+    : cfg.label;
   return (
     <span className="inline-block text-xs font-semibold px-2.5 py-1 rounded-full"
       style={{ backgroundColor: cfg.bg, color: cfg.color }}>
-      {cfg.label}
+      {label}
     </span>
   );
 }
@@ -55,10 +60,13 @@ function AbsorbedLine({ amount }) {
 }
 
 /** Whether the deposit or final share has actually been transferred for this order. */
-function transferState(instructions, type) {
+function transferState(instructions, type, isAdmin) {
   const list = (instructions || []).filter(ti => ti.type === type);
   const paid = list.find(ti => ti.status === "succeeded" || ti.stripe_transfer_id || ti.actual_release_date);
   if (paid) return { done: true, label: "Transferred", transferId: paid.stripe_transfer_id || null };
+  if (list.some(ti => ti.status === "failed")) {
+    return { done: false, label: isAdmin ? "Transfer failed" : "Delayed - we're on it", transferId: null };
+  }
   const ready = list.find(ti => ti.status === "ready_for_transfer");
   if (ready) return { done: false, label: "Ready to transfer", transferId: null };
   const cancelled = list.length > 0 && list.every(ti => ti.status === "cancelled");
@@ -100,6 +108,7 @@ function PartLine({ title, gross, platformFee, stripeFee, absorbed, net, state }
 
 export default function PayoutBreakdown({ order, showAdminDetail = false, instructions = null }) {
   const isCustom = order.order_type === "custom";
+  const isAdmin = !!showAdminDetail;
   const gross = order.total_gross_amount || order.total_amount || 0;
   const tax = order.tax_amount || 0;
   const platformFee = order.platform_fee_amount || (gross * 0.05);
@@ -117,8 +126,8 @@ export default function PayoutBreakdown({ order, showAdminDetail = false, instru
   const depositNet = order.deposit_builder_net ?? (depositGross - depositTax) * 0.95;
   const finalNet = order.final_balance_builder_net ?? (finalGross - finalTax) * 0.95;
   const totalNet = depositNet + finalNet;
-  const depositState = transferState(instructions, "deposit_release");
-  const finalState = transferState(instructions, "final_payout");
+  const depositState = transferState(instructions, "deposit_release", isAdmin);
+  const finalState = transferState(instructions, "final_payout", isAdmin);
   const transferredSoFar = (depositState.done ? depositNet : 0) + (finalState.done ? finalNet : 0);
 
   return (
@@ -127,7 +136,7 @@ export default function PayoutBreakdown({ order, showAdminDetail = false, instru
         <p className="text-xs font-semibold uppercase tracking-wider text-stone-400 flex items-center gap-1.5">
           <DollarSign className="w-3.5 h-3.5" /> Payout Summary
         </p>
-        <StatusBadge status={order.payout_status || "pending"} />
+        <StatusBadge status={order.payout_status || "pending"} isAdmin={isAdmin} />
       </div>
 
       {isCustom ? (

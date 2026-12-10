@@ -78,7 +78,9 @@ const QUEUE_CONFIG = [
     urgent: true,
     page: "AdminPayouts",
     getRows: (q) => q.payout_failed,
-    rowLabel: (o) => `Order #${o.id.slice(-8).toUpperCase()} · ${o.builder_name}`,
+    rowLabel: (o) => `Order #${o.id.slice(-8).toUpperCase()} · ${o.builder_name} · $${(o._failed_ti?.transfer_amount_net || 0).toFixed(2)}`,
+    rowDetail: (o) => o._failed_ti?.failure_reason || "Transfer failed - open the order to retry.",
+    rowAction: true,
   },
 ];
 
@@ -86,6 +88,8 @@ export default function AdminActionQueue() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState({});
+  const [retrying, setRetrying] = useState(null);
+  const [retryError, setRetryError] = useState({});
 
   useEffect(() => { load(); }, []);
 
@@ -94,6 +98,23 @@ export default function AdminActionQueue() {
     const res = await base44.functions.invoke("getAdminActionQueue", {});
     if (res.data?.success) setData(res.data);
     setLoading(false);
+  }
+
+  // A retry runs the same guarded transfer path the admin payout screen uses, so
+  // an instruction can never be paid twice.
+  async function retryFailedPayout(row) {
+    const ti = row._failed_ti;
+    if (!ti) return;
+    setRetrying(row.id);
+    setRetryError(e => ({ ...e, [row.id]: null }));
+    try {
+      const res = await base44.functions.invoke("processTransferInstruction", { transferInstructionId: ti.id });
+      if (res.data?.success) await load();
+      else setRetryError(e => ({ ...e, [row.id]: res.data?.error || "Retry failed." }));
+    } catch (err) {
+      setRetryError(e => ({ ...e, [row.id]: err.data?.error || err.message || "Retry failed." }));
+    }
+    setRetrying(null);
   }
 
   function toggle(key) {
@@ -180,15 +201,35 @@ export default function AdminActionQueue() {
               {isExpanded && rows.length > 0 && (
                 <div className="border-t border-stone-100 divide-y divide-stone-50">
                   {rows.slice(0, 5).map((row, i) => (
-                    <div key={i} className="px-5 py-2.5 flex items-center justify-between gap-3">
-                      <p className="text-xs text-stone-600 truncate">{cfg.rowLabel(row)}</p>
-                      <Link
-                        to={createPageUrl(cfg.page)}
-                        className="text-xs font-medium flex-shrink-0 hover:underline"
-                        style={{ color: cfg.color }}
-                      >
-                        Act
-                      </Link>
+                    <div key={i} className="px-5 py-2.5 space-y-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs text-stone-600 truncate">{cfg.rowLabel(row)}</p>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {cfg.rowAction && (
+                            <button
+                              disabled={retrying === row.id}
+                              onClick={() => retryFailedPayout(row)}
+                              className="text-xs font-semibold px-2.5 py-1 rounded-md text-white disabled:opacity-50"
+                              style={{ backgroundColor: cfg.color }}
+                            >
+                              {retrying === row.id ? "Retrying…" : "Retry"}
+                            </button>
+                          )}
+                          <Link
+                            to={createPageUrl(cfg.page)}
+                            className="text-xs font-medium hover:underline"
+                            style={{ color: cfg.color }}
+                          >
+                            Act
+                          </Link>
+                        </div>
+                      </div>
+                      {cfg.rowDetail && (
+                        <p className="text-xs text-red-600 leading-snug">{cfg.rowDetail(row)}</p>
+                      )}
+                      {retryError[row.id] && (
+                        <p className="text-xs text-red-600 font-medium">Retry failed: {retryError[row.id]}</p>
+                      )}
                     </div>
                   ))}
                   {rows.length > 5 && (
