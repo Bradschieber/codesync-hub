@@ -16,7 +16,7 @@ const TAG_COLORS = {
   "Sound Test":      { bg: "#FEF9E7", color: "#B7950B" },
 };
 
-export default function BuildUpdatesFeed({ orderId }) {
+export default function BuildUpdatesFeed({ orderId, refreshKey = 0 }) {
   const [updates, setUpdates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [lightbox, setLightbox] = useState(null);
@@ -25,7 +25,7 @@ export default function BuildUpdatesFeed({ orderId }) {
     if (!orderId) return;
     base44.entities.BuildUpdate.filter({ order_id: orderId }, "created_date", 100)
       .then(data => { setUpdates(data); setLoading(false); });
-  }, [orderId]);
+  }, [orderId, refreshKey]);
 
   if (loading) return (
     <div className="space-y-3 mt-2">

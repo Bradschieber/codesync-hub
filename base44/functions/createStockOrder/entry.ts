@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { calculateTaxForAddress, TaxCalculationError } from '../../shared/stripeTax.js';
 import { computeBuilderNet, computePlatformFee } from '../../shared/payouts.js';
 import { prelaunchBlocks, prelaunchResponse } from '../../shared/prelaunch.js';
+import { isSupportedCountry, builderShipsToCountry } from '../../shared/shippingDestinations.js';
 
 const SHIPPO_API_KEY = Deno.env.get('SHIPPO_API_KEY');
 
@@ -78,6 +79,27 @@ Deno.serve(async (req) => {
 
     const primaryProduct = products[0];
 
+    const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: primaryProduct.builder_id });
+    if (!builderProfiles.length) {
+      return Response.json({ error: 'Builder profile not found' }, { status: 404 });
+    }
+    const builder = builderProfiles[0];
+
+    // --- Destination: supported countries only, and only where this builder ships ---
+    const destinationCountry = String(shipping_address.country || '').toUpperCase();
+    if (!isSupportedCountry(destinationCountry)) {
+      return Response.json({
+        error: 'country_not_supported',
+        message: "We can't ship to this country yet. Please choose a supported country.",
+      }, { status: 400 });
+    }
+    if (!builderShipsToCountry(builder, destinationCountry)) {
+      return Response.json({
+        error: 'us_only_builder',
+        message: 'This builder ships within the US only.',
+      }, { status: 400 });
+    }
+
     // --- Shipping: recomputed from the listing (flat) or re-validated with Shippo ---
     let shipping = {
       amount: 0,
@@ -149,12 +171,6 @@ Deno.serve(async (req) => {
       tax: tax.tax_amount,
       stripeFee: stripeFeeEstimated,
     });
-
-    const builderProfiles = await base44.asServiceRole.entities.UserProfile.filter({ id: primaryProduct.builder_id });
-    if (!builderProfiles.length) {
-      return Response.json({ error: 'Builder profile not found' }, { status: 404 });
-    }
-    const builder = builderProfiles[0];
 
     const order = await base44.asServiceRole.entities.Order.create({
       user_id: user.id,

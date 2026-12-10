@@ -307,6 +307,7 @@ function OrderCard({ order, user, expanded, onToggle, onContact, onPaymentSettle
             <DepositPaymentForm
               order={currentOrder}
               user={user}
+              onAddressSaved={(address) => setLocalOrder(o => ({ ...o, shipping_address: address }))}
               onDepositPaid={() => {
                 setLocalOrder(o => ({
                   ...o,
@@ -336,6 +337,7 @@ function OrderCard({ order, user, expanded, onToggle, onContact, onPaymentSettle
             <FinalPaymentForm
               order={currentOrder}
               user={user}
+              onAddressSaved={(address) => setLocalOrder(o => ({ ...o, shipping_address: address }))}
               onFinalPaid={() => {
                 setLocalOrder(o => ({
                   ...o,

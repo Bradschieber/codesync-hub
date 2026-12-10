@@ -74,7 +74,7 @@ const faqSections = [
     items: [
       {
         question: "Who ships the instrument?",
-        answer: "The builder is responsible for packaging and shipping the instrument. Buyers are responsible for providing an accurate shipping address and contact information.",
+        answer: "The builder is responsible for packaging and shipping the instrument. Buyers are responsible for providing an accurate shipping address and contact information. For a custom build, you enter it when you pay the custom-build deposit.",
       },
       {
         question: "What is shipment verification?",

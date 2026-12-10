@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
 import { computePlatformFee } from '../../shared/payouts.js';
 import { prelaunchBlocks, prelaunchResponse } from '../../shared/prelaunch.js';
+import { isSupportedCountry } from '../../shared/shippingDestinations.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
@@ -38,6 +39,14 @@ Deno.serve(async (req) => {
     }
     if (!order.deposit_amount || order.deposit_amount <= 0) {
       return Response.json({ error: 'No deposit amount set on this order' }, { status: 400 });
+    }
+
+    // The buyer's shipping address is collected before the deposit is charged.
+    if (!order.shipping_address?.line1) {
+      return Response.json({ error: 'A shipping address is required before paying the deposit.' }, { status: 400 });
+    }
+    if (!isSupportedCountry(order.shipping_address.country)) {
+      return Response.json({ error: "We can't ship to this country yet. Please update your shipping address." }, { status: 400 });
     }
 
     // Fetch builder

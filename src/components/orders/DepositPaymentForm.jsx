@@ -5,6 +5,7 @@ import { CreditCard, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { track } from "@/lib/analytics";
 import { useStripePromise } from "@/lib/stripe";
 import StripeSetupNotice from "./StripeSetupNotice";
+import CustomOrderShippingAddress from "./CustomOrderShippingAddress";
 
 const NAVY = "#1B2B4B";
 
@@ -17,6 +18,10 @@ function DepositForm({ order, user, onSuccess }) {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!stripe || !elements) return;
+    if (!order.shipping_address?.line1) {
+      setCardError("Add your shipping address above before paying the deposit.");
+      return;
+    }
     setPaying(true);
     setCardError("");
 
@@ -71,17 +76,20 @@ function DepositForm({ order, user, onSuccess }) {
 
       <button
         type="submit"
-        disabled={paying || !stripe}
+        disabled={paying || !stripe || !order.shipping_address?.line1}
         className="w-full py-3 text-sm font-bold text-white rounded-lg transition-colors disabled:opacity-50"
         style={{ backgroundColor: NAVY }}
       >
         {paying ? "Processing..." : `Pay Deposit - $${order.deposit_amount?.toLocaleString()}`}
       </button>
+      {!order.shipping_address?.line1 && (
+        <p className="text-xs text-stone-500 text-center">Save your shipping address above to continue.</p>
+      )}
     </form>
   );
 }
 
-export default function DepositPaymentForm({ order, user, onDepositPaid }) {
+export default function DepositPaymentForm({ order, user, onDepositPaid, onAddressSaved }) {
   const { stripePromise, ready, missing } = useStripePromise();
   const [paid, setPaid] = useState(false);
 
@@ -120,7 +128,8 @@ export default function DepositPaymentForm({ order, user, onDepositPaid }) {
           A deposit of <strong>${order.deposit_amount?.toLocaleString()}</strong> is required to authorize this custom build.
         </p>
       </div>
-      <div className="p-5">
+      <div className="p-5 space-y-4">
+        <CustomOrderShippingAddress order={order} user={user} mode="deposit" onSaved={onAddressSaved} />
         {missing ? (
           <StripeSetupNotice />
         ) : !ready ? (

@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import { track } from "@/lib/analytics";
 import { useStripePromise } from "@/lib/stripe";
 import StripeSetupNotice from "./StripeSetupNotice";
+import CustomOrderShippingAddress from "./CustomOrderShippingAddress";
 
 const NAVY = "#1B2B4B";
 const AMBER = "#9B1B30";
@@ -20,6 +21,10 @@ function FinalForm({ order, user, onSuccess }) {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!stripe || !elements) return;
+    if (!order.shipping_address?.line1) {
+      setCardError("Confirm your shipping address above before paying the final balance.");
+      return;
+    }
     setPaying(true);
     setCardError("");
 
@@ -70,17 +75,20 @@ function FinalForm({ order, user, onSuccess }) {
       </div>
       <button
         type="submit"
-        disabled={paying || !stripe}
+        disabled={paying || !stripe || !order.shipping_address?.line1}
         className="w-full py-3 text-sm font-bold text-white rounded-lg transition-colors disabled:opacity-50"
         style={{ backgroundColor: AMBER }}
       >
         {paying ? "Processing..." : `Pay Final Balance - $${order.final_balance_amount?.toLocaleString()}`}
       </button>
+      {!order.shipping_address?.line1 && (
+        <p className="text-xs text-stone-500 text-center">Confirm your shipping address above to continue.</p>
+      )}
     </form>
   );
 }
 
-export default function FinalPaymentForm({ order, user, onFinalPaid }) {
+export default function FinalPaymentForm({ order, user, onFinalPaid, onAddressSaved }) {
   const [paid, setPaid] = useState(false);
   const { stripePromise, ready, missing } = useStripePromise();
 
@@ -113,6 +121,9 @@ export default function FinalPaymentForm({ order, user, onFinalPaid }) {
         </p>
       </div>
       <div className="p-5">
+        <div className="mb-4">
+          <CustomOrderShippingAddress order={order} user={user} mode="final" onSaved={onAddressSaved} />
+        </div>
         <div className="flex justify-between text-sm mb-4">
           <span className="text-stone-500">Deposit paid</span>
           <span className="font-medium text-stone-600">${order.deposit_amount_paid?.toLocaleString()}</span>

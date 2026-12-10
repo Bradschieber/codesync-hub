@@ -7,6 +7,7 @@ import { useStripePromise } from "@/lib/stripe";
 import StripeSetupNotice from "@/components/orders/StripeSetupNotice";
 import { ShoppingCart, Lock, AlertCircle, CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
 import ShippingSelector from "@/components/checkout/ShippingSelector";
+import ShippingAddressFields from "@/components/checkout/ShippingAddressFields";
 import { formatCurrency } from "@/lib/utils";
 import { ALLOWED_COUNTRIES, isAllowedCountry } from "@/lib/countries";
 import LegalAcceptanceBlock from "@/components/legal/LegalAcceptanceBlock";
@@ -137,7 +138,27 @@ export default function Checkout() {
     zip: "",
     country: "US",
   });
+  const [builderShipsInternationally, setBuilderShipsInternationally] = useState(null);
   const [termsAccepted, setTermsAccepted] = useState({ terms: false, privacy: false, buyerTerms: false });
+
+  // Which destinations the builder behind this cart ships to.
+  useEffect(() => {
+    const builderId = cartItems.map(i => products[i.product_id]?.builder_id).find(Boolean);
+    if (!builderId) return;
+    let active = true;
+    base44.functions.invoke("getBuilderShippingPolicy", { builder_id: builderId })
+      .then(res => {
+        if (!active) return;
+        const shipsInternationally = res.data?.ships_internationally !== false;
+        setBuilderShipsInternationally(shipsInternationally);
+        // A US-only builder can't receive an order from another country.
+        if (!shipsInternationally) {
+          setShippingAddress(a => (a.country === "US" ? a : { ...a, country: "US" }));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [cartItems, products]);
   const termsAllChecked = termsAccepted.terms && termsAccepted.privacy && termsAccepted.buyerTerms;
 
   useEffect(() => {
@@ -307,6 +328,8 @@ export default function Checkout() {
   const shippingCost = shippingRate?.amount || 0;
   const isSupportedCountry = isAllowedCountry(shippingAddress.country);
   const isInternational = (shippingAddress.country || "US").toUpperCase() !== "US";
+  const isUsOnlyBuilder = builderShipsInternationally === false;
+  const countryOptions = isUsOnlyBuilder ? ALLOWED_COUNTRIES.filter(c => c.code === "US") : ALLOWED_COUNTRIES;
   const total = subtotal + shippingCost + taxAmount;
 
   // Once the server has created the order, its figures are the source of truth.
@@ -374,56 +397,17 @@ export default function Checkout() {
             {/* Shipping Address */}
             <div>
               <h2 className="text-sm font-semibold uppercase tracking-widest mb-4" style={{ color: "#8A9BB0" }}>Shipping Address</h2>
-              <div className="space-y-3">
-                <input
-                  type="text"
-                  placeholder="Full name"
-                  value={shippingAddress.name}
-                  onChange={e => setShippingAddress(a => ({ ...a, name: e.target.value }))}
-                  className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-                />
-                <input
-                  type="text"
-                  placeholder="Street address"
-                  value={shippingAddress.address}
-                  onChange={e => setShippingAddress(a => ({ ...a, address: e.target.value }))}
-                  className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="City"
-                    value={shippingAddress.city}
-                    onChange={e => setShippingAddress(a => ({ ...a, city: e.target.value }))}
-                    className="border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-                  />
-                  <input
-                    type="text"
-                    placeholder={shippingAddress.country === "US" ? "State" : shippingAddress.country === "CA" ? "Province" : "County / Region (optional)"}
-                    value={shippingAddress.state}
-                    onChange={e => setShippingAddress(a => ({ ...a, state: e.target.value }))}
-                    className="border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="ZIP / Postal code"
-                    value={shippingAddress.zip}
-                    onChange={e => setShippingAddress(a => ({ ...a, zip: e.target.value }))}
-                    className="border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-stone-400"
-                  />
-                  <select
-                    value={shippingAddress.country}
-                    onChange={e => setShippingAddress(a => ({ ...a, country: e.target.value }))}
-                    className="border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-stone-400 bg-white"
-                  >
-                    {ALLOWED_COUNTRIES.map(c => (
-                      <option key={c.code} value={c.code}>{c.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              {isUsOnlyBuilder && (
+                <p className="text-xs text-stone-500 mb-2 flex items-start gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                  This builder ships within the US only.
+                </p>
+              )}
+              <ShippingAddressFields
+                value={shippingAddress}
+                onChange={setShippingAddress}
+                countries={countryOptions}
+              />
             </div>
 
             {/* Shipping Options */}

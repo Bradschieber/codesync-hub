@@ -14,6 +14,7 @@ import BuildUpdatesFeed from "../components/orders/BuildUpdatesFeed";
 import OrderTrackingManagement from "../components/orders/OrderTrackingManagement";
 import PayoutBreakdown from "../components/orders/PayoutBreakdown";
 import BuilderCustomOrderControls from "../components/orders/BuilderCustomOrderControls";
+import ShipToBlock from "../components/orders/ShipToBlock";
 
 export default function BuilderOrders() {
   const [orders, setOrders] = useState([]);
@@ -21,6 +22,7 @@ export default function BuilderOrders() {
   const [profile, setProfile] = useState(null);
   const [expanded, setExpanded] = useState({});
   const [updating, setUpdating] = useState({});
+  const [feedVersion, setFeedVersion] = useState({});
 
   useEffect(() => { loadOrders(); }, []);
 
@@ -40,6 +42,21 @@ export default function BuilderOrders() {
       }
     } catch { base44.auth.redirectToLogin(); }
     setLoading(false);
+  }
+
+  // Reload one order from the server so every status, badge and date follows the
+  // action that was just taken, instead of patching a few fields by hand.
+  async function refreshOrder(orderId) {
+    try {
+      const rows = await base44.entities.Order.filter({ id: orderId });
+      if (rows.length) setOrders(prev => prev.map(o => o.id === orderId ? rows[0] : o));
+    } catch (err) {
+      console.error('Failed to refresh order:', err);
+    }
+  }
+
+  function refreshBuildUpdates(orderId) {
+    setFeedVersion(v => ({ ...v, [orderId]: (v[orderId] || 0) + 1 }));
   }
 
   async function saveOrderDates(order, dates) {
@@ -187,10 +204,11 @@ export default function BuilderOrders() {
                       <CustomBuildDates order={order} onSave={(dates) => saveOrderDates(order, dates)} saving={updating[order.id]} />
                     )}
 
-                    {/* Tracking */}
+                    {/* Ship To + Tracking */}
+                    <ShipToBlock order={order} />
                     <OrderTrackingManagement
                       order={order}
-                      onTrackingUpdated={(updates) => setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...updates } : o))}
+                      onTrackingUpdated={() => refreshOrder(order.id)}
                       saving={updating[order.id]}
                     />
 
@@ -227,7 +245,7 @@ export default function BuilderOrders() {
                     {order.order_type === "custom" && (
                       <BuilderCustomOrderControls
                         order={order}
-                        onOrderUpdated={(updates) => setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...updates } : o))}
+                        onOrderUpdated={() => refreshOrder(order.id)}
                       />
                     )}
 
@@ -236,8 +254,8 @@ export default function BuilderOrders() {
                       <div>
                         <label className="text-xs font-semibold uppercase tracking-wider text-stone-400 block mb-3">Build Updates</label>
                         <div className="space-y-4">
-                          <BuildUpdateComposer order={order} profile={profile} onUpdatePosted={() => {}} />
-                          <BuildUpdatesFeed orderId={order.id} />
+                          <BuildUpdateComposer order={order} profile={profile} onUpdatePosted={() => { refreshBuildUpdates(order.id); refreshOrder(order.id); }} />
+                          <BuildUpdatesFeed orderId={order.id} refreshKey={feedVersion[order.id] || 0} />
                         </div>
                       </div>
                     )}
@@ -245,16 +263,6 @@ export default function BuilderOrders() {
                     {/* Purchase Agreement */}
                     <PurchaseAgreementButton orderId={order.id} userRole="builder" />
 
-                    {/* Shipping Address */}
-                    {order.shipping_address && (
-                      <div>
-                        <label className="text-xs font-semibold uppercase tracking-wider text-stone-400 block mb-1">Ship To</label>
-                        <p className="text-sm text-stone-600">
-                          {order.shipping_address.line1}{order.shipping_address.line2 ? `, ${order.shipping_address.line2}` : ""},{" "}
-                          {order.shipping_address.city}, {order.shipping_address.state} {order.shipping_address.postal_code}
-                        </p>
-                      </div>
-                    )}
                   </div>
                 )}
               </div>

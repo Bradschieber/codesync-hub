@@ -90,6 +90,9 @@ export default function BuilderShippingGuide() {
             Japan, Singapore, and the EU. A buyer in any other country can't complete checkout.
           </P>
           <P>
+            If you uncheck <Lead>Ships Internationally</Lead> on your profile, only US buyers can order from you.
+          </P>
+          <P>
             Non-US buyers see a customs and duties notice before paying. Duties, import VAT, and brokerage fees are set
             by their customs authority and collected by the carrier, separate from the order total.
           </P>
@@ -170,11 +173,11 @@ export default function BuilderShippingGuide() {
           <SectionHeading>Custom builds</SectionHeading>
           <P>
             A custom order has no shipping price field. Shipping is part of your quoted <Lead>Total Price</Lead>, so put
-            your shipping terms in <Lead>Shipping Notes</Lead> on the order form, and confirm the buyer's shipping
-            address in <Lead>Messages</Lead> before you ship.
+            your shipping terms in <Lead>Shipping Notes</Lead> on the order form.
           </P>
           <P>
-            Custom orders don't ask the buyer for a shipping address at checkout, so Messages is where you get it.
+            The buyer gives their shipping address when they pay the deposit and confirms it at final payment. You'll see
+            it on the order.
           </P>
           <P>
             Don't ship until the final balance has been paid. Until then the order reads{" "}
