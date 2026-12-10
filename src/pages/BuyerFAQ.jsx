@@ -19,7 +19,7 @@ const faqSections = [
       },
       {
         question: "Why buy through Stringed Collective instead of paying a builder directly?",
-        answer: "Your money goes through us, not straight to the builder. We verify shipments before releasing final payments, keep a record of what was agreed, and can step in if a builder doesn't deliver.",
+        answer: "Stringed Collective is an independent third party that protects both you and the builder. Your payment is processed securely by Stripe and held by us, not sent straight to the builder. We release it once the builder has done their part. For a finished instrument or a custom build's final balance, that means after we've verified the shipment. Everything you and the builder agree to is documented in one place, so if something goes wrong on either side, we can step in and help resolve it fairly.",
       },
     ],
   },
