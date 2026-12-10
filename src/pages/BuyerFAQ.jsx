@@ -11,15 +11,15 @@ const faqSections = [
     items: [
       {
         question: "What is Stringed Collective?",
-        answer: "Stringed Collective is a marketplace that connects buyers with independent instrument builders. It gives players a way to discover handcrafted instruments, purchase completed builds, and work directly with builders on custom instruments through a platform designed to make the process clearer and safer.",
+        answer: "A marketplace for handmade guitars and basses from independent builders. You can buy finished instruments or commission a custom one.",
       },
       {
         question: "Is Stringed Collective the builder or seller of the instrument?",
-        answer: "Stringed Collective operates the marketplace and helps manage the transaction, but the instrument itself is built and sold by the independent builder. The platform supports the process by handling payments, transaction administration, shipment verification where required, and marketplace protections.",
+        answer: "No. Each instrument is built and sold by an independent builder. We run the marketplace, handle the payments, and step in if something goes wrong.",
       },
       {
         question: "Why buy through Stringed Collective instead of paying a builder directly?",
-        answer: "Stringed Collective is designed to reduce the risk that can come with buying a high-value handmade instrument online. The platform helps manage payments, keeps a clear transaction record, verifies shipment information where required, and can step in if a transaction breaks down or one side does not fulfill its obligations.",
+        answer: "Your money goes through us, not straight to the builder. We verify shipments before releasing final payments, keep a record of what was agreed, and can step in if a builder doesn't deliver.",
       },
     ],
   },
@@ -32,11 +32,11 @@ const faqSections = [
       },
       {
         question: "How does a stock build purchase work?",
-        answer: "For a stock build, the buyer purchases the instrument through the platform and pays the full purchase amount. The builder then ships the instrument, and Stringed Collective may verify the shipment before releasing payout to the builder.",
+        answer: "Pay the full price plus shipping (and any tax) at checkout. The builder ships it with tracking. We release payment to the builder only after the shipment is verified.",
       },
       {
         question: "How does a custom build work?",
-        answer: "For a custom build, the buyer and builder agree on the specifications through the platform. A transaction record or purchase agreement may then be created. The buyer pays the required deposit, the builder begins work, and the buyer pays the final balance once the build is complete and ready to move to shipment.",
+        answer: "You request a quote, the builder sends an order form, you pay a deposit to start the build and the balance when it's finished. See [How Custom Builds Work](/BuyerCustomBuildGuide) for every step.",
       },
       {
         question: "Can I talk with a builder before committing to a custom build?",
@@ -49,15 +49,15 @@ const faqSections = [
     items: [
       {
         question: "How are payments handled?",
-        answer: "Payments are processed through Stringed Collective. By placing an order, you authorize Stringed Collective and its payment service providers to charge your selected payment method for deposits, full purchase amounts, final balances, shipping charges, taxes, and other disclosed charges associated with your order.",
+        answer: "All payments are made through Stringed Collective and processed securely by Stripe. We never see your full card number.",
       },
       {
         question: "How do deposits work on a custom build?",
-        answer: "A deposit confirms the buyer's commitment to the project. The amount is set by the builder's policy and becomes part of the transaction terms. Under platform rules, the deposit may be released to the builder so materials can be purchased and work can begin.",
+        answer: "The builder sets the deposit (shown on the order form). It's released to the builder so they can buy materials and start your build.",
       },
       {
         question: "Is a custom-build deposit refundable?",
-        answer: "Deposits are governed by the builder's disclosed policy, the transaction terms, platform rules, and applicable law. In many cases, a deposit may become nonrefundable once work has begun or material costs have been incurred. If a builder fails to perform or platform protection rules apply, Stringed Collective may review the transaction and provide a refund, credit, or other remedy where appropriate.",
+        answer: "Usually not once work has started, since it pays for materials and time. The builder's deposit terms are on your order form. If a builder fails to deliver, we review the order and can refund or credit you under our Buyer Terms.",
       },
       {
         question: "When is final payment due?",
@@ -74,11 +74,11 @@ const faqSections = [
     items: [
       {
         question: "Who ships the instrument?",
-        answer: "The builder is responsible for packaging and shipping the instrument. Buyers are responsible for providing an accurate shipping address and contact information. For a custom build, you enter it when you pay the custom-build deposit.",
+        answer: "The builder, with tracking. Please make sure your shipping address is correct. For custom builds, you enter it when you pay the deposit and confirm it at final payment.",
       },
       {
         question: "What is shipment verification?",
-        answer: "Shipment verification is part of the platform's transaction protection process. Before certain payouts are released, Stringed Collective may confirm that a tracking number exists and that the shipment is active with the carrier.",
+        answer: "Before we release a final payment to the builder, our team checks that the tracking number is real and the package is moving.",
       },
       {
         question: "When does the return period begin?",
@@ -86,7 +86,7 @@ const faqSections = [
       },
       {
         question: "How do returns work?",
-        answer: "Returns are governed by the builder's return policy, the transaction terms, platform rules where applicable, and the law. Each builder sets their own return policy through the platform, and that policy becomes part of the order.",
+        answer: "Each builder sets a return policy you'll see before you buy. See [Shipping & Returns](/ShippingReturns).",
       },
       {
         question: "How do warranties work?",
@@ -103,7 +103,7 @@ const faqSections = [
       },
       {
         question: "Can I cancel an order?",
-        answer: "Cancellation rights depend on the type of order, the builder's policy, the transaction terms, platform rules, and applicable law. Buyers may not cancel outside the cancellation rights provided by those terms. Stock build cancellations may be possible before shipment. Custom build cancellations are usually more limited once work has started or materials have been purchased.",
+        answer: "Stock orders can often be cancelled before they ship. Message the builder and email us. Custom builds usually can't be cancelled for a refund once work has started.",
       },
       {
         question: "What happens if a builder cannot complete the order?",
@@ -111,7 +111,7 @@ const faqSections = [
       },
       {
         question: "What happens if I do not pay the final balance on time?",
-        answer: "If final payment is not made within the required payment window after a custom build is marked complete, the platform may cancel the order, apply the builder's cancellation or deposit policy where permitted, restrict account privileges, limit future purchasing privileges, or take other steps needed to resolve the transaction.",
+        answer: "We'll follow up. If it stays unpaid, the order may be cancelled and the builder's deposit terms apply.",
       },
     ],
   },
@@ -132,15 +132,28 @@ const faqSections = [
       },
       {
         question: "What if I want to dispute a charge with my payment provider?",
-        answer: "Before initiating a chargeback or external payment dispute, buyers are expected to first contact Stringed Collective through the platform's support or dispute process, unless prohibited by law. Misusing the chargeback process or making false payment claims may lead to account restrictions, recovery of losses, or denial of future use of the platform.",
+        answer: "Please email us first. We can usually resolve it faster, and disputes filed without contacting us may limit your account.",
       },
       {
         question: "How do I get help?",
-        answer: "If you need help with an order, payment, shipping issue, return question, or transaction problem, email us at info@stringedcollective.com. We usually reply within 1 business day.",
+        answer: "Email info@stringedcollective.com. We usually reply within 1 business day.",
       },
     ],
   },
 ];
+
+// Answers may carry [label](/path) links.
+function renderAnswer(text) {
+  return text.split(/(\[[^\]]+\]\([^)]+\))/g).map((part, i) => {
+    const match = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (!match) return part;
+    return (
+      <Link key={i} to={match[2]} className="underline font-medium" style={{ color: NAVY }}>
+        {match[1]}
+      </Link>
+    );
+  });
+}
 
 function FAQItem({ question, answer }) {
   const [open, setOpen] = useState(false);
@@ -161,7 +174,7 @@ function FAQItem({ question, answer }) {
       </button>
       {open && (
         <div className="pb-5">
-          <p className="text-sm text-gray-600 leading-relaxed">{answer}</p>
+          <p className="text-sm text-gray-600 leading-relaxed">{renderAnswer(answer)}</p>
         </div>
       )}
     </div>
@@ -208,8 +221,26 @@ export default function BuyerFAQ() {
                 <FAQItem key={item.question} question={item.question} answer={item.answer} />
               ))}
             </div>
+            {section.title === "Stock Builds and Custom Builds" && (
+              <p className="mt-5 text-sm leading-relaxed" style={{ color: "#5A5A5A" }}>
+                New to custom builds?{" "}
+                <Link to="/BuyerCustomBuildGuide" className="underline font-medium" style={{ color: NAVY }}>
+                  How Custom Builds Work
+                </Link>{" "}
+                walks through every step, from request to delivery.
+              </p>
+            )}
           </div>
         ))}
+
+        <div className="pt-2 flex flex-wrap gap-4 text-sm">
+          <Link to="/BuyerCustomBuildGuide" className="underline font-medium" style={{ color: NAVY }}>
+            How Custom Builds Work
+          </Link>
+          <Link to="/ShippingReturns" className="underline font-medium" style={{ color: NAVY }}>
+            Shipping &amp; Returns
+          </Link>
+        </div>
       </div>
     </div>
   );

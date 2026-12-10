@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Clock, DollarSign, X } from "lucide-react";
 
 const FALLBACK_DESC = "This builder accepts custom build inquiries through Stringed Collective.";
@@ -151,6 +152,13 @@ export default function CustomBuildsContent({ builder, onRequestQuote }) {
           ? "Share your specs and discuss details with the builder through Stringed Collective."
           : "This builder isn't set up to accept custom build requests yet."}
       </p>
+      <Link
+        to="/BuyerCustomBuildGuide"
+        className="inline-block text-xs underline font-medium mt-2"
+        style={{ color: "#1B2B4B" }}
+      >
+        How custom builds work
+      </Link>
     </div>
   );
 }

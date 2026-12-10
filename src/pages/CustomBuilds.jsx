@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Guitar, Clock, DollarSign, X, Check, ArrowRight } from "lucide-react";
 import BuilderAccountFormModal from "../components/builder/BuilderAccountFormModal";
@@ -35,6 +36,13 @@ export default function CustomBuilds() {
             <div>
               <h1 className="text-4xl font-bold mb-2 tracking-tight" style={{ color: "#1A1A1A" }}>Custom Builds</h1>
               <p className="text-base" style={{ color: "#5A5A5A" }}>Work directly with a builder to commission your instrument.</p>
+              <Link
+                to="/BuyerCustomBuildGuide"
+                className="inline-block text-sm font-medium underline mt-3"
+                style={{ color: NAVY }}
+              >
+                How custom builds work
+              </Link>
             </div>
             <div className="sm:text-right">
               <button

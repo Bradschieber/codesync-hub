@@ -86,7 +86,7 @@ export default function BuilderShippingGuide() {
 
           <SectionHeading>International orders</SectionHeading>
           <P>
-            Buyers can order from 35 countries: the United States, Canada, the United Kingdom, Australia, New Zealand,
+            Buyers can order from 34 countries: the United States, Canada, the United Kingdom, Australia, New Zealand,
             Japan, Singapore, and the EU. A buyer in any other country can't complete checkout.
           </P>
           <P>

@@ -298,8 +298,9 @@ export default function Layout({ children, currentPageName }) {
             <h4 className="text-white text-xs font-semibold tracking-widest uppercase mb-4">Support</h4>
             <ul className="space-y-2.5 text-sm">
               <li><Link to="/BuyerFAQ" className="hover:text-indigo-400 transition-colors">FAQ</Link></li>
+              <li><Link to="/BuyerCustomBuildGuide" className="hover:text-indigo-400 transition-colors">How Custom Builds Work</Link></li>
               <li><Link to={createPageUrl("Contact")} className="hover:text-indigo-400 transition-colors">Contact</Link></li>
-              <li><Link to="/BuyerFAQ" className="hover:text-indigo-400 transition-colors">Shipping & Returns</Link></li>
+              <li><Link to="/ShippingReturns" className="hover:text-indigo-400 transition-colors">Shipping & Returns</Link></li>
             </ul>
           </div>
           <div>

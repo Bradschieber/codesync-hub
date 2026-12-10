@@ -33,6 +33,8 @@ import BuilderQuickStartGuide from './pages/BuilderQuickStartGuide';
 import BuilderGettingPaid from './pages/BuilderGettingPaid';
 import BuilderCustomBuildGuide from './pages/BuilderCustomBuildGuide';
 import BuilderShippingGuide from './pages/BuilderShippingGuide';
+import BuyerCustomBuildGuide from './pages/BuyerCustomBuildGuide';
+import ShippingReturns from './pages/ShippingReturns';
 import BuilderChecklistItem from './pages/BuilderChecklistItem';
 import AdminSettings from './pages/AdminSettings';
 import NoindexMeta from './components/prelaunch/NoindexMeta';
@@ -110,6 +112,8 @@ const AuthenticatedApp = () => {
       <Route path="/BuilderGettingPaid" element={<LayoutWrapper currentPageName="BuilderGettingPaid"><BuilderGettingPaid /></LayoutWrapper>} />
       <Route path="/BuilderCustomBuildGuide" element={<LayoutWrapper currentPageName="BuilderCustomBuildGuide"><BuilderCustomBuildGuide /></LayoutWrapper>} />
       <Route path="/BuilderShippingGuide" element={<LayoutWrapper currentPageName="BuilderShippingGuide"><BuilderShippingGuide /></LayoutWrapper>} />
+      <Route path="/BuyerCustomBuildGuide" element={<LayoutWrapper currentPageName="BuyerCustomBuildGuide"><BuyerCustomBuildGuide /></LayoutWrapper>} />
+      <Route path="/ShippingReturns" element={<LayoutWrapper currentPageName="ShippingReturns"><ShippingReturns /></LayoutWrapper>} />
       <Route path="/legal/terms-of-use" element={<LayoutWrapper currentPageName="LegalDocumentPublic"><LegalDocumentPublic /></LayoutWrapper>} />
       <Route path="/legal/privacy-policy" element={<LayoutWrapper currentPageName="LegalDocumentPublic"><LegalDocumentPublic /></LayoutWrapper>} />
       <Route path="/legal/builder-terms" element={<LayoutWrapper currentPageName="LegalDocumentPublic"><LegalDocumentPublic /></LayoutWrapper>} />
