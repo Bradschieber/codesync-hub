@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { notifyAdminsOfTrackingFailure } from '../../shared/trackingAlerts.js';
 
 // Shippo carrier token map — controls what builders can select
 // Left side = display label, right side = Shippo carrier token
@@ -55,6 +56,7 @@ Deno.serve(async (req) => {
     let shippoTrackingUrl = null;
     let shippoLatestEvent = null;
     let shippoLatestEventAt = null;
+    let shippoRegistrationError = null;
 
     const shippoRes = await fetch('https://api.goshippo.com/tracks/', {
       method: 'POST',
@@ -83,6 +85,7 @@ Deno.serve(async (req) => {
     } else {
       const errText = await shippoRes.text();
       console.error(`Shippo API error ${shippoRes.status}: ${errText}`);
+      shippoRegistrationError = `Shippo rejected the registration (${shippoRes.status}): ${errText}`;
       // Don't fail submission if Shippo is unavailable — still record tracking
     }
 
@@ -130,6 +133,18 @@ Deno.serve(async (req) => {
       eventType: 'TRACKING_SUBMITTED',
       orderId,
     }).catch(e => console.error('Notification error:', e.message));
+
+    // The tracking is saved either way, but no carrier status will arrive until
+    // Shippo accepts it - so the admins are told, and the builder is not.
+    if (shippoRegistrationError) {
+      await notifyAdminsOfTrackingFailure({
+        base44: sb,
+        order,
+        trackingNumber: trackingNumber.trim(),
+        carrier: trackingCarrier,
+        error: shippoRegistrationError,
+      });
+    }
 
     return Response.json({
       success: true,

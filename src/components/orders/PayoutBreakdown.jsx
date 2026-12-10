@@ -218,10 +218,12 @@ export default function PayoutBreakdown({ order, showAdminDetail = false, instru
         </div>
       )}
 
-      {showAdminDetail && order.stripe_payment_intent_id && (
+      {showAdminDetail && (order.stripe_payment_intent_id || order.stripe_final_payment_intent_id) && (
         <div className="text-xs text-stone-400 pt-1 border-t border-stone-100 space-y-0.5">
-          <p>PI: <span className="font-mono">{order.stripe_payment_intent_id}</span></p>
+          {order.stripe_payment_intent_id && <p>PI: <span className="font-mono">{order.stripe_payment_intent_id}</span></p>}
           {order.stripe_charge_id && <p>Charge: <span className="font-mono">{order.stripe_charge_id}</span></p>}
+          {order.stripe_final_payment_intent_id && <p>Final PI: <span className="font-mono">{order.stripe_final_payment_intent_id}</span></p>}
+          {order.stripe_final_charge_id && <p>Final Charge: <span className="font-mono">{order.stripe_final_charge_id}</span></p>}
           {order.stripe_account_id_destination && <p>Destination: <span className="font-mono">{order.stripe_account_id_destination}</span></p>}
         </div>
       )}

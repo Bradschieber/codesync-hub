@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { calendarDate } from "@/lib/dates";
 import { Truck, CheckCircle2, AlertCircle, ChevronDown, ChevronUp, ExternalLink, Save } from "lucide-react";
@@ -24,6 +24,9 @@ const SHIPPO_STATUS_LABELS = {
  */
 export default function OrderTrackingManagement({ order, onTrackingUpdated, saving: externalSaving }) {
   const hasShippoTracker = !!order.shippo_tracker_id;
+  // The shipment counts as submitted once the order holds a tracking number and a
+  // submission date, even if Shippo never returned a tracker for it.
+  const hasSubmittedTracking = !!order.tracking_number && !!(order.shippo_tracker_id || order.tracking_submitted_at || order.ship_date);
   const isTerminal = ['cancelled', 'refunded', 'partially_refunded', 'disputed', 'pending_payment'].includes(order.current_status);
 
   const [carrier, setCarrier] = useState(order.tracking_carrier || "");
@@ -39,12 +42,23 @@ export default function OrderTrackingManagement({ order, onTrackingUpdated, savi
   const [error, setError] = useState("");
   const [savedNotes, setSavedNotes] = useState(false);
 
+  // Keep the form in step with the saved order, so a refresh shows what was submitted.
+  useEffect(() => {
+    setCarrier(order.tracking_carrier || "");
+    setTrackingNumber(order.tracking_number || "");
+    setShipDate(order.ship_date || new Date().toISOString().slice(0, 10));
+    setShippingService(order.shipping_service || "");
+    setSignatureRequired(order.signature_required || false);
+    setInsuranceIncluded(order.insurance_included || false);
+    setBuilderShippingNotes(order.builder_shipping_notes || "");
+  }, [order.id, order.tracking_carrier, order.tracking_number, order.ship_date, order.shipping_service, order.signature_required, order.insurance_included, order.builder_shipping_notes]);
+
   const statusInfo = order.shippo_tracking_status ? SHIPPO_STATUS_LABELS[order.shippo_tracking_status] : null;
 
-  if (isTerminal && !hasShippoTracker) return null;
+  if (isTerminal && !hasSubmittedTracking) return null;
 
-  // Has the user changed the core tracking fields vs what's registered in Shippo?
-  const trackingChanged = hasShippoTracker && (
+  // Has the user changed the core tracking fields vs what's saved on the order?
+  const trackingChanged = hasSubmittedTracking && (
     trackingNumber !== (order.tracking_number || "") ||
     carrier !== (order.tracking_carrier || "")
   );
@@ -114,8 +128,8 @@ export default function OrderTrackingManagement({ order, onTrackingUpdated, savi
         <Truck className="w-3.5 h-3.5" /> Shipment & Tracking
       </p>
 
-      {/* Shippo Status - shown when tracker exists */}
-      {hasShippoTracker && (
+      {/* Submitted shipment - shown once tracking is saved on the order */}
+      {hasSubmittedTracking && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
             {statusInfo && (
@@ -146,7 +160,7 @@ export default function OrderTrackingManagement({ order, onTrackingUpdated, savi
       )}
 
       {/* Main form - always shown for initial submission, or shown again if tracking changed */}
-      {(!hasShippoTracker || trackingChanged) && (
+      {(!hasSubmittedTracking || trackingChanged) && (
         <form onSubmit={handleSubmitTracking} className="space-y-3">
           {trackingChanged && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
@@ -226,8 +240,8 @@ export default function OrderTrackingManagement({ order, onTrackingUpdated, savi
         </form>
       )}
 
-      {/* Optional fields editor - shown when tracker already exists and tracking hasn't changed */}
-      {hasShippoTracker && !trackingChanged && (
+      {/* Optional fields editor - shown once tracking is submitted and unchanged */}
+      {hasSubmittedTracking && !trackingChanged && (
         <div className="space-y-3 border-t border-stone-100 pt-3">
           <button type="button" onClick={() => setShowOptional(o => !o)}
             className="flex items-center gap-1 text-xs text-stone-400 hover:text-stone-600 transition-colors">
@@ -269,7 +283,7 @@ export default function OrderTrackingManagement({ order, onTrackingUpdated, savi
       )}
 
       {/* Allow updating tracking number if already submitted */}
-      {hasShippoTracker && !trackingChanged && (
+      {hasSubmittedTracking && !trackingChanged && (
         <div className="border-t border-stone-100 pt-3 space-y-2">
           <p className="text-xs text-stone-400">Need to correct the tracking number?</p>
           <div className="flex flex-wrap gap-3 items-end">

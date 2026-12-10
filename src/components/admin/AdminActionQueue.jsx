@@ -80,7 +80,21 @@ const QUEUE_CONFIG = [
     getRows: (q) => q.payout_failed,
     rowLabel: (o) => `Order #${o.id.slice(-8).toUpperCase()} · ${o.builder_name} · $${(o._failed_ti?.transfer_amount_net || 0).toFixed(2)}`,
     rowDetail: (o) => o._failed_ti?.failure_reason || "Transfer failed - open the order to retry.",
-    rowAction: true,
+    rowAction: "retry_payout",
+  },
+  {
+    key: "tracking_not_registered",
+    label: "Tracking Not Registered",
+    summaryKey: "tracking_not_registered",
+    icon: Truck,
+    color: "#B45309",
+    bg: "#FEF3C7",
+    urgent: true,
+    page: "AdminPayouts",
+    getRows: (q) => q.tracking_not_registered,
+    rowLabel: (o) => `Order #${o.id.slice(-8).toUpperCase()} · ${o.builder_name} · ${o.tracking_carrier || ""} ${o.tracking_number || ""}`,
+    rowDetail: () => "Shippo has no tracker for this shipment - carrier status updates are not arriving.",
+    rowAction: "retry_tracking",
   },
 ];
 
@@ -100,15 +114,15 @@ export default function AdminActionQueue() {
     setLoading(false);
   }
 
-  // A retry runs the same guarded transfer path the admin payout screen uses, so
-  // an instruction can never be paid twice.
-  async function retryFailedPayout(row) {
-    const ti = row._failed_ti;
-    if (!ti) return;
+  // Retries run the same guarded server paths the admin screens use: a payout can
+  // never be paid twice, and a tracking retry only re-registers the saved shipment.
+  async function runRowAction(row, action) {
     setRetrying(row.id);
     setRetryError(e => ({ ...e, [row.id]: null }));
     try {
-      const res = await base44.functions.invoke("processTransferInstruction", { transferInstructionId: ti.id });
+      const res = action === "retry_tracking"
+        ? await base44.functions.invoke("registerOrderTracking", { orderId: row.id })
+        : await base44.functions.invoke("processTransferInstruction", { transferInstructionId: row._failed_ti?.id });
       if (res.data?.success) await load();
       else setRetryError(e => ({ ...e, [row.id]: res.data?.error || "Retry failed." }));
     } catch (err) {
@@ -208,11 +222,13 @@ export default function AdminActionQueue() {
                           {cfg.rowAction && (
                             <button
                               disabled={retrying === row.id}
-                              onClick={() => retryFailedPayout(row)}
+                              onClick={() => runRowAction(row, cfg.rowAction)}
                               className="text-xs font-semibold px-2.5 py-1 rounded-md text-white disabled:opacity-50"
                               style={{ backgroundColor: cfg.color }}
                             >
-                              {retrying === row.id ? "Retrying…" : "Retry"}
+                              {retrying === row.id
+                                ? "Retrying…"
+                                : cfg.rowAction === "retry_tracking" ? "Retry Registration" : "Retry"}
                             </button>
                           )}
                           <Link

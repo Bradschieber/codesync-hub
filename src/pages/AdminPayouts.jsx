@@ -97,7 +97,10 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
     setActionResult(null);
     try {
       const res = await base44.functions.invoke(fn, payload);
-      if (res.data?.success || res.data?.clientSecret === undefined) {
+      if (res.data?.success === false) {
+        // A function that reports a failure explicitly never counts as success.
+        setActionResult({ type: "error", msg: res.data?.error || "Action failed." });
+      } else if (res.data?.success || res.data?.clientSecret === undefined) {
         setActionResult({ type: "success", msg: res.data?.message || successMsg });
         onUpdate();
       } else {
@@ -134,6 +137,8 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
   const stripePayoutsDisabled = canReleasePayout && builderProfile?.stripe_account_id && !builderProfile?.stripe_payouts_enabled;
   const stripeReady = canReleasePayout && builderProfile?.stripe_account_id && builderProfile?.stripe_payouts_enabled;
   const hasRealCharge = !!order.stripe_charge_id;
+  // Saved tracking with no Shippo tracker: the carrier feed never started.
+  const trackingNotRegistered = !!(order.tracking_number && order.tracking_submitted_at && !order.shippo_tracker_id);
 
   return (
     <div className="bg-white border rounded-xl overflow-hidden" style={{ borderColor: "#E0DDD8" }}>
@@ -179,7 +184,26 @@ function AdminOrderCard({ order, transferInstructions, builderProfiles, onUpdate
       {expanded && (
         <div className="border-t px-5 pb-5 pt-4 space-y-5" style={{ borderColor: "#F3F2EF" }}>
 
-          {/* Payout Breakdown */}
+          {/* Tracking saved but never registered with the carrier */}
+          {trackingNotRegistered && (
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200">
+              <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-xs font-semibold text-amber-800">Tracking not registered with carrier</p>
+                <p className="text-xs text-amber-700 mt-0.5">
+                  Shippo has no tracker for {order.tracking_carrier} {order.tracking_number}, so carrier status updates are not arriving on this order.
+                </p>
+              </div>
+              <button
+                disabled={processing}
+                onClick={() => invokeAction("registerOrderTracking", { orderId: order.id }, "Tracking registered with carrier.")}
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg text-white flex-shrink-0 disabled:opacity-50"
+                style={{ backgroundColor: "#B45309" }}
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Retry Registration
+              </button>
+            </div>
+          )}
           <PayoutBreakdown order={order} showAdminDetail={true} instructions={orderTIs} />
 
           {/* Transfer instructions — one line per share, so the deposit and the

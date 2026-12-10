@@ -44,7 +44,13 @@ export default function OrderProgressTracker({ order }) {
   const paidAndMovingOn =
     isCustom &&
     order.fulfillment_status === "build_complete" &&
-    (order.payment_stage === "final_payment_received" || order.payment_stage === "fully_paid");
+    (order.payment_stage === "final_payment_received" || order.payment_stage === "fully_paid" || !!order.final_payment_paid);
+
+  // The ticked steps and the "Step X of Y" line must come from the same index,
+  // or the line names a step that is already ticked.
+  const activeIndex = paidAndMovingOn
+    ? steps.findIndex(s => s.key === "awaiting_final_payment")
+    : currentIndex;
 
   function getStepState(i) {
     if (paidAndMovingOn) {
@@ -114,9 +120,9 @@ export default function OrderProgressTracker({ order }) {
 
       {/* Mobile fallback: current step label */}
       <p className="text-xs mt-1" style={{ color: "#7A7A7A" }}>
-        Step {Math.max(currentIndex + 1, 1)} of {steps.length} -{" "}
+        Step {Math.max(activeIndex + 1, 1)} of {steps.length} -{" "}
         <span style={{ color: AMBER, fontWeight: 600 }}>
-          {steps[currentIndex]?.label}
+          {steps[activeIndex]?.label}
         </span>
       </p>
     </div>

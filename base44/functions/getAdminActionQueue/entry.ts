@@ -62,6 +62,11 @@ Deno.serve(async (req) => {
       new Date(d.resolution_date) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
     );
 
+    // 9. Tracking saved but Shippo never accepted it — no carrier status will arrive
+    const trackingNotRegisteredQueue = activeOrders.filter(o =>
+      o.tracking_number && o.tracking_submitted_at && !o.shippo_tracker_id
+    );
+
     const summary = {
       tracking_needs_review: trackingQueue.length,
       deposit_needs_approval: depositApprovalQueue.length,
@@ -70,7 +75,8 @@ Deno.serve(async (req) => {
       open_issues: issueQueue.length,
       buyer_default_review: buyerDefaultQueue.length,
       payout_failed: payoutFailedQueue.length,
-      total_urgent: trackingQueue.length + depositApprovalQueue.length + payoutReleaseQueue.length + issueQueue.length + buyerDefaultQueue.length + payoutFailedQueue.length,
+      tracking_not_registered: trackingNotRegisteredQueue.length,
+      total_urgent: trackingQueue.length + depositApprovalQueue.length + payoutReleaseQueue.length + issueQueue.length + buyerDefaultQueue.length + payoutFailedQueue.length + trackingNotRegisteredQueue.length,
     };
 
     return Response.json({
@@ -84,6 +90,7 @@ Deno.serve(async (req) => {
         issues: issueQueue.slice(0, 20),
         buyer_default: buyerDefaultQueue.slice(0, 10),
         payout_failed: payoutFailedQueue.slice(0, 10),
+        tracking_not_registered: trackingNotRegisteredQueue.slice(0, 20),
         recent_resolutions: recentResolutionQueue.slice(0, 10),
       },
     });

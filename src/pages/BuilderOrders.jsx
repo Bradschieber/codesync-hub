@@ -125,7 +125,11 @@ export default function BuilderOrders() {
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="text-right">
-                      <FulfillmentStatusBadge status={order.fulfillment_status || "order_received"} />
+                      <FulfillmentStatusBadge status={
+                        ["tracking_submitted", "shipment_verified"].includes(order.current_status)
+                          ? order.current_status
+                          : (order.fulfillment_status || "order_received")
+                      } />
                       <p className="font-bold mt-1" style={{ color: "#A0692A" }}>${myTotal.toLocaleString()}</p>
                     </div>
                     {isExpanded ? <ChevronUp className="w-4 h-4 text-stone-400" /> : <ChevronDown className="w-4 h-4 text-stone-400" />}
