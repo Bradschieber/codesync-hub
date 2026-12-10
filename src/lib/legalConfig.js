@@ -24,14 +24,29 @@ export const LEGAL_LABELS = {
 
 /**
  * Fetch the active version number for a document type from the database.
- * Falls back to the static LEGAL_VERSIONS constant if no record is found.
+ * Returns null when no published version can be read.
  */
 export async function getActiveVersion(base44, docType) {
   try {
     const results = await base44.entities.LegalDocument.filter({ document_type: docType, status: "active" });
-    if (results.length > 0) return results[0].version_number;
+    if (results.length > 0 && results[0].version_number) return results[0].version_number;
   } catch {}
-  return LEGAL_VERSIONS[docType] || "1.0";
+  return null;
+}
+
+/**
+ * The published document is the source of truth for its version number.
+ * The static LEGAL_VERSIONS values are only a fallback when the document
+ * cannot be read. Builder policy snapshots are dated by the caller, not by
+ * a published document.
+ */
+async function resolveAgreementVersion(base44, versionKey, versions) {
+  if (versionKey === "builder_policy_snapshot") {
+    return versions?.builder_policy_snapshot || "1.0";
+  }
+  const activeVersion = await getActiveVersion(base44, versionKey);
+  if (activeVersion) return activeVersion;
+  return versions?.[versionKey] || LEGAL_VERSIONS[versionKey] || "1.0";
 }
 
 /**
@@ -69,12 +84,12 @@ export async function logLegalAcceptance(base44, {
     buyer_terms: "buyer_terms",
     builder_policy_confirmation: "builder_policy_snapshot",
     stock_order_terms: "buyer_terms",
-    custom_build_agreement: "custom_build_agreement",
+    custom_build_agreement: "buyer_terms",
     final_payment_authorization: "buyer_terms",
     deposit_authorization: "buyer_terms",
   }[mapped.type] || "terms_of_use";
 
-  const agreementVersion = versions[VERSION_KEY] || LEGAL_VERSIONS[VERSION_KEY] || "1.0";
+  const agreementVersion = await resolveAgreementVersion(base44, VERSION_KEY, versions);
 
   const entry = {
     user_id: user.id,
