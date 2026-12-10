@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
-import { computePlatformFee } from '../../shared/payouts.js';
+import { computePlatformFee, builderShareOfStripeFee } from '../../shared/payouts.js';
 import { prelaunchBlocks, prelaunchResponse } from '../../shared/prelaunch.js';
 import { isSupportedCountry } from '../../shared/shippingDestinations.js';
 
@@ -95,7 +95,13 @@ Deno.serve(async (req) => {
     const stripeFeeCents = estimateStripeFee(totalFinalCents);
     // Funds stay on the platform until the payout is released; the builder is paid
     // by a single transfer then. Tax is retained by the platform for remittance.
-    const builderNetCents = finalCents - platformFeeCents - stripeFeeCents;
+    // Tax carries no card fee for the builder: they carry fee × (balance ÷ total paid).
+    const builderStripeFeeCents = Math.round(builderShareOfStripeFee({
+      stripeFee: stripeFeeCents / 100,
+      amountExTax: finalCents / 100,
+      totalAmount: totalFinalCents / 100,
+    }) * 100);
+    const builderNetCents = finalCents - platformFeeCents - builderStripeFeeCents;
 
     const paymentIntent = await stripe.paymentIntents.create({
       amount: totalFinalCents,

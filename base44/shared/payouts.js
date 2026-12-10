@@ -26,9 +26,30 @@ export function estimateStripeFee(amount) {
   return round2((Number(amount) || 0) * 0.029 + 0.3);
 }
 
-/** What the builder keeps: item amount minus platform fee, tax and card fee. */
+/**
+ * The builder's share of the card fee. Sales tax is collected for remittance and
+ * carries no card fee for the builder, so the fee is split in proportion to the
+ * payment: fee × (amount excluding tax ÷ total payment). The platform absorbs the
+ * rest. Payments without tax keep the full fee on the builder, as before.
+ */
+export function builderShareOfStripeFee({ stripeFee, amountExTax, totalAmount }) {
+  const fee = Number(stripeFee) || 0;
+  const total = Number(totalAmount) || 0;
+  const exTax = Number(amountExTax) || 0;
+  if (total <= 0 || exTax >= total) return round2(fee);
+  return round2(fee * (exTax / total));
+}
+
+/**
+ * What the builder keeps: the payment less the tax collected on it, the platform
+ * fee and the builder's share of the card fee. `gross` is the total charged, tax
+ * included; `stripeFee` is the full card fee for that payment.
+ */
 export function computeBuilderNet({ gross, platformFee, tax = 0, stripeFee = 0 }) {
-  return round2((Number(gross) || 0) - (Number(platformFee) || 0) - (Number(tax) || 0) - (Number(stripeFee) || 0));
+  const total = Number(gross) || 0;
+  const amountExTax = round2(total - (Number(tax) || 0));
+  const builderFee = builderShareOfStripeFee({ stripeFee, amountExTax, totalAmount: total });
+  return round2(amountExTax - (Number(platformFee) || 0) - builderFee);
 }
 
 export class PayoutError extends Error {

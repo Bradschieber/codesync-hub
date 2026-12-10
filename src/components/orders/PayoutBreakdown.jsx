@@ -29,6 +29,31 @@ function money(value) {
   return `$${(Number(value) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** The builder's share of the card fee: sales tax carries none of it. */
+function builderCardFee(fee, total, tax) {
+  const f = Number(fee) || 0;
+  const t = Number(total) || 0;
+  const x = Number(tax) || 0;
+  if (t <= 0 || x <= 0) return f;
+  return Math.round(f * ((t - x) / t) * 100) / 100;
+}
+
+/** The part of the card fee the platform covers on the tax portion. */
+function absorbedFee(fee, total, tax) {
+  if (fee === null || fee === undefined) return 0;
+  return Math.round(((Number(fee) || 0) - builderCardFee(fee, total, tax)) * 100) / 100;
+}
+
+function AbsorbedLine({ amount }) {
+  if (!amount || amount <= 0) return null;
+  return (
+    <div className="flex justify-between text-xs text-stone-400">
+      <span>Card fee on sales tax (covered by Stringed Collective)</span>
+      <span>{money(amount)}</span>
+    </div>
+  );
+}
+
 /** Whether the deposit or final share has actually been transferred for this order. */
 function transferState(instructions, type) {
   const list = (instructions || []).filter(ti => ti.type === type);
@@ -40,7 +65,7 @@ function transferState(instructions, type) {
   return { done: false, label: cancelled ? "Not payable" : "Not transferred yet", transferId: null };
 }
 
-function PartLine({ title, gross, platformFee, stripeFee, net, state }) {
+function PartLine({ title, gross, platformFee, stripeFee, absorbed, net, state }) {
   return (
     <div className="rounded-lg border border-stone-200 p-3 space-y-1">
       <div className="flex items-center justify-between">
@@ -55,6 +80,7 @@ function PartLine({ title, gross, platformFee, stripeFee, net, state }) {
         <span>Stripe Processing Fee</span>
         <span>{stripeFee === null || stripeFee === undefined ? "—" : `−${money(stripeFee)}`}</span>
       </div>
+      <AbsorbedLine amount={absorbed} />
       <div className="flex justify-between text-xs font-semibold text-stone-700 pt-1 border-t border-stone-100">
         <span>Builder Net</span>
         <span style={{ color: NAVY }}>{money(net)}</span>
@@ -75,14 +101,21 @@ function PartLine({ title, gross, platformFee, stripeFee, net, state }) {
 export default function PayoutBreakdown({ order, showAdminDetail = false, instructions = null }) {
   const isCustom = order.order_type === "custom";
   const gross = order.total_gross_amount || order.total_amount || 0;
+  const tax = order.tax_amount || 0;
   const platformFee = order.platform_fee_amount || (gross * 0.05);
   const stripeFee = order.stripe_fee_amount || order.stripe_fee_estimated || null;
-  const builderNet = order.builder_net_payout_expected || (gross - platformFee - (stripeFee || 0));
+  const builderStripeFee = stripeFee === null ? null : builderCardFee(stripeFee, gross, tax);
+  const absorbed = absorbedFee(stripeFee, gross, tax);
+  const builderNet = order.builder_net_payout_expected || (gross - tax - platformFee - (builderStripeFee || 0));
 
   const depositGross = order.deposit_amount_paid || order.deposit_amount || 0;
+  const depositTax = order.tax_amount_deposit || 0;
+  const depositFee = order.deposit_stripe_fee_amount ?? null;
   const finalGross = order.final_balance_amount_paid || order.final_balance_amount || 0;
-  const depositNet = order.deposit_builder_net ?? depositGross * 0.95;
-  const finalNet = order.final_balance_builder_net ?? finalGross * 0.95;
+  const finalTax = order.tax_amount_final || 0;
+  const finalFee = order.final_balance_stripe_fee_amount ?? null;
+  const depositNet = order.deposit_builder_net ?? (depositGross - depositTax) * 0.95;
+  const finalNet = order.final_balance_builder_net ?? (finalGross - finalTax) * 0.95;
   const totalNet = depositNet + finalNet;
   const depositState = transferState(instructions, "deposit_release");
   const finalState = transferState(instructions, "final_payout");
@@ -102,17 +135,19 @@ export default function PayoutBreakdown({ order, showAdminDetail = false, instru
           <div className="space-y-2">
             <PartLine
               title="Deposit"
-              gross={depositGross}
-              platformFee={order.deposit_platform_fee_amount ?? depositGross * 0.05}
-              stripeFee={order.deposit_stripe_fee_amount ?? null}
+              gross={Math.max(depositGross - depositTax, 0)}
+              platformFee={order.deposit_platform_fee_amount ?? Math.max(depositGross - depositTax, 0) * 0.05}
+              stripeFee={depositFee === null ? null : builderCardFee(depositFee, depositGross, depositTax)}
+              absorbed={absorbedFee(depositFee, depositGross, depositTax)}
               net={depositNet}
               state={depositState}
             />
             <PartLine
               title="Final balance"
-              gross={finalGross}
-              platformFee={order.final_balance_platform_fee_amount ?? finalGross * 0.05}
-              stripeFee={order.final_balance_stripe_fee_amount ?? null}
+              gross={Math.max(finalGross - finalTax, 0)}
+              platformFee={order.final_balance_platform_fee_amount ?? Math.max(finalGross - finalTax, 0) * 0.05}
+              stripeFee={finalFee === null ? null : builderCardFee(finalFee, finalGross, finalTax)}
+              absorbed={absorbedFee(finalFee, finalGross, finalTax)}
               net={finalNet}
               state={finalState}
             />
@@ -132,9 +167,15 @@ export default function PayoutBreakdown({ order, showAdminDetail = false, instru
       ) : (
         <div className="space-y-1.5 text-sm">
           <div className="flex justify-between text-stone-700">
-            <span>Gross Sale Amount</span>
-            <span className="font-medium">{money(gross)}</span>
+            <span>Sale Amount</span>
+            <span className="font-medium">{money(gross - tax)}</span>
           </div>
+          {tax > 0 && (
+            <div className="flex justify-between text-xs text-stone-400">
+              <span>Sales tax (remitted to the state)</span>
+              <span>{money(tax)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-stone-500">
             <span>Stringed Collective Fee (5%)</span>
             <span>−{money(platformFee)}</span>
@@ -144,8 +185,9 @@ export default function PayoutBreakdown({ order, showAdminDetail = false, instru
               Stripe Processing Fee
               {!stripeFee && <span className="text-xs text-stone-400">(est.)</span>}
             </span>
-            <span>−{money(stripeFee || gross * 0.029 + 0.30)}</span>
+            <span>−{money(builderStripeFee ?? gross * 0.029 + 0.30)}</span>
           </div>
+          <AbsorbedLine amount={absorbed} />
           <div className="flex justify-between font-bold text-stone-800 pt-1.5 border-t border-stone-200">
             <span>Builder Net Payout</span>
             <span style={{ color: NAVY }}>{money(builderNet)}</span>

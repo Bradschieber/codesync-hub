@@ -111,6 +111,11 @@ export default function BuilderGettingPaid() {
               little more). A custom build has two payments, the deposit and the final balance, so the 30¢ applies to
               each.
             </li>
+            <li>
+              <Lead>You never pay a card fee on sales tax.</Lead> When an order includes sales tax, that tax is
+              collected for the state and carries no processing cost for you. Your card fee is the Stripe fee for the
+              part of the payment that is actually yours, and Stringed Collective covers the rest.
+            </li>
             <li>No listing fees and no monthly fees.</li>
           </UL>
 

@@ -64,7 +64,9 @@ Deno.serve(async (req) => {
     const depositTax = order.tax_amount_deposit || 0;
     const depositBase = round2(paidAmount - depositTax);
     const platformFee = computePlatformFee(depositBase);
-    const builderNet = computeBuilderNet({ gross: depositBase, platformFee, stripeFee: actualStripeFee });
+    // The card fee on the tax portion is absorbed by the platform: the builder
+    // carries only fee × (deposit excluding tax ÷ total paid).
+    const builderNet = computeBuilderNet({ gross: paidAmount, platformFee, tax: depositTax, stripeFee: actualStripeFee });
 
     if (paymentType === 'custom_build_deposit') {
       // First-sale protection: use builder-level flag, not order-type-specific flag
@@ -147,7 +149,9 @@ Deno.serve(async (req) => {
 
       const finalBalance = round2(order.final_balance_amount || paidAmount);
       const finalPlatformFee = computePlatformFee(finalBalance);
-      const finalBuilderNet = computeBuilderNet({ gross: finalBalance, platformFee: finalPlatformFee, stripeFee: actualStripeFee });
+      // Same split as the deposit: the platform absorbs the card fee on the tax.
+      const finalTax = order.tax_amount_final || 0;
+      const finalBuilderNet = computeBuilderNet({ gross: paidAmount, platformFee: finalPlatformFee, tax: finalTax, stripeFee: actualStripeFee });
 
       // TI starts as 'created' — becomes ready_for_transfer after shipment verified
       // If first-sale protection is still active, it will be held after shipment verification too

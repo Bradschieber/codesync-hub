@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@14.21.0';
 import { prelaunchBlocks, prelaunchResponse } from '../../shared/prelaunch.js';
+import { builderShareOfStripeFee } from '../../shared/payouts.js';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
@@ -77,7 +78,14 @@ Deno.serve(async (req) => {
     // Tax is retained by the platform for remittance; the builder's share is the
     // gross amount less the platform fee, the collected tax and the card fee.
     const applicationFeeCents = platformFeeCents + taxCents;
-    const builderNetCents = grossAmountCents - applicationFeeCents - stripeFeeCents;
+    // The card fee on the tax portion is absorbed by the platform, so the builder
+    // carries only their share: fee × (amount excluding tax ÷ total payment).
+    const builderStripeFeeCents = Math.round(builderShareOfStripeFee({
+      stripeFee: stripeFeeCents / 100,
+      amountExTax: (grossAmountCents - taxCents) / 100,
+      totalAmount: grossAmountCents / 100,
+    }) * 100);
+    const builderNetCents = grossAmountCents - applicationFeeCents - builderStripeFeeCents;
 
     // First-sale protection: the builder's first payout is held until delivery is confirmed
     const isFirstTransaction = !builder.is_first_sale_completed;
